@@ -3,20 +3,33 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Finance Tracker API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: plaid
+    description: Plaid bank link operations
+  - name: accounts
+    description: Connected bank accounts
+  - name: transactions
+    description: Bank transactions
+  - name: budgets
+    description: Budget management
+  - name: categories
+    description: Transaction categories
+  - name: dashboard
+    description: Dashboard summaries and aggregates
+  - name: reports
+    description: Financial reports
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +37,386 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /plaid/link-token:
+    post:
+      operationId: createLinkToken
+      tags: [plaid]
+      summary: Create a Plaid Link token to initialize the Link flow
+      responses:
+        "200":
+          description: Link token created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkTokenResponse"
+
+  /plaid/exchange-token:
+    post:
+      operationId: exchangePublicToken
+      tags: [plaid]
+      summary: Exchange Plaid public token for access token and store linked institution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PublicTokenInput"
+      responses:
+        "200":
+          description: Token exchanged and accounts stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExchangeTokenResponse"
+
+  /accounts:
+    get:
+      operationId: listAccounts
+      tags: [accounts]
+      summary: List all connected bank accounts
+      responses:
+        "200":
+          description: List of accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+
+  /accounts/{id}:
+    delete:
+      operationId: deleteAccount
+      tags: [accounts]
+      summary: Disconnect a bank account (removes Plaid item)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Account disconnected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /accounts/{id}/sync:
+    post:
+      operationId: syncAccount
+      tags: [accounts]
+      summary: Sync latest transactions for an account from Plaid
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Sync complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncResult"
+
+  /transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      summary: List transactions with optional filters
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [home, business, uncategorized]
+        - name: categoryId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: accountId
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: dateFrom
+          in: query
+          schema:
+            type: ["string", "null"]
+            format: date
+        - name: dateTo
+          in: query
+          schema:
+            type: ["string", "null"]
+            format: date
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionList"
+
+  /transactions/{id}:
+    patch:
+      operationId: updateTransaction
+      tags: [transactions]
+      summary: Update a transaction (type, category, note)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransactionUpdate"
+      responses:
+        "200":
+          description: Updated transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+    post:
+      operationId: createCategory
+      tags: [categories]
+      summary: Create a custom category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "201":
+          description: Created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+
+  /budgets:
+    get:
+      operationId: listBudgets
+      tags: [budgets]
+      summary: List all budgets
+      responses:
+        "200":
+          description: List of budgets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Budget"
+    post:
+      operationId: createBudget
+      tags: [budgets]
+      summary: Create a budget for a category and period
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetInput"
+      responses:
+        "201":
+          description: Created budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+
+  /budgets/{id}:
+    patch:
+      operationId: updateBudget
+      tags: [budgets]
+      summary: Update a budget amount or period
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BudgetUpdate"
+      responses:
+        "200":
+          description: Updated budget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Budget"
+    delete:
+      operationId: deleteBudget
+      tags: [budgets]
+      summary: Delete a budget
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Budget deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get high-level financial summary (balances, income, expenses, net)
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [home, business, null]
+        - name: month
+          in: query
+          schema:
+            type: ["string", "null"]
+            description: "YYYY-MM format, defaults to current month"
+      responses:
+        "200":
+          description: Financial summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/spending-by-category:
+    get:
+      operationId: getSpendingByCategory
+      tags: [dashboard]
+      summary: Get spending breakdown by category for a given period
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [home, business, null]
+        - name: month
+          in: query
+          schema:
+            type: ["string", "null"]
+            description: "YYYY-MM format, defaults to current month"
+      responses:
+        "200":
+          description: Spending by category
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategorySpending"
+
+  /dashboard/recent-transactions:
+    get:
+      operationId: getRecentTransactions
+      tags: [dashboard]
+      summary: Get the 10 most recent transactions across all accounts
+      responses:
+        "200":
+          description: Recent transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  /budgets/status:
+    get:
+      operationId: getBudgetStatus
+      tags: [budgets]
+      summary: Get all budgets with their current spending vs. budget amount
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: ["string", "null"]
+            description: "YYYY-MM format, defaults to current month"
+      responses:
+        "200":
+          description: Budget status list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BudgetStatus"
+
+  /reports/monthly:
+    get:
+      operationId: getMonthlyReport
+      tags: [reports]
+      summary: Get monthly income and expenses for the past N months
+      parameters:
+        - name: months
+          in: query
+          schema:
+            type: integer
+            default: 6
+        - name: type
+          in: query
+          schema:
+            type: ["string", "null"]
+            enum: [home, business, null]
+      responses:
+        "200":
+          description: Monthly report data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MonthlyReport"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +427,281 @@ components:
       required:
         - status
 
+    LinkTokenResponse:
+      type: object
+      required: [linkToken]
+      properties:
+        linkToken:
+          type: string
+
+    PublicTokenInput:
+      type: object
+      required: [publicToken, institutionId, institutionName]
+      properties:
+        publicToken:
+          type: string
+        institutionId:
+          type: string
+        institutionName:
+          type: string
+
+    ExchangeTokenResponse:
+      type: object
+      required: [success, accountCount]
+      properties:
+        success:
+          type: boolean
+        accountCount:
+          type: integer
+
+    Account:
+      type: object
+      required: [id, plaidItemId, institutionName, accountName, accountType, mask, currentBalance, availableBalance, isActive, lastSynced]
+      properties:
+        id:
+          type: integer
+        plaidItemId:
+          type: integer
+        institutionName:
+          type: string
+        accountName:
+          type: string
+        accountType:
+          type: string
+        mask:
+          type: ["string", "null"]
+        currentBalance:
+          type: ["number", "null"]
+        availableBalance:
+          type: ["number", "null"]
+        isActive:
+          type: boolean
+        lastSynced:
+          type: ["string", "null"]
+          format: date-time
+
+    DeleteResult:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+
+    SyncResult:
+      type: object
+      required: [success, newTransactions]
+      properties:
+        success:
+          type: boolean
+        newTransactions:
+          type: integer
+
+    Transaction:
+      type: object
+      required: [id, accountId, plaidTransactionId, merchantName, amount, date, type, isoCurrencyCode]
+      properties:
+        id:
+          type: integer
+        accountId:
+          type: integer
+        plaidTransactionId:
+          type: string
+        merchantName:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+          format: date
+        type:
+          type: string
+          enum: [home, business, uncategorized]
+        categoryId:
+          type: ["integer", "null"]
+        categoryName:
+          type: ["string", "null"]
+        note:
+          type: ["string", "null"]
+        isoCurrencyCode:
+          type: string
+        pending:
+          type: boolean
+        accountName:
+          type: ["string", "null"]
+        institutionName:
+          type: ["string", "null"]
+
+    TransactionList:
+      type: object
+      required: [transactions, total]
+      properties:
+        transactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        total:
+          type: integer
+
+    TransactionUpdate:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [home, business, uncategorized]
+        categoryId:
+          type: ["integer", "null"]
+        note:
+          type: ["string", "null"]
+
+    Category:
+      type: object
+      required: [id, name, color, icon, isDefault]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+        isDefault:
+          type: boolean
+
+    CategoryInput:
+      type: object
+      required: [name, color, icon]
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+
+    Budget:
+      type: object
+      required: [id, categoryId, categoryName, amount, period, startDate]
+      properties:
+        id:
+          type: integer
+        categoryId:
+          type: integer
+        categoryName:
+          type: string
+        amount:
+          type: number
+        period:
+          type: string
+          enum: [monthly, weekly, yearly]
+        startDate:
+          type: string
+          format: date
+        type:
+          type: ["string", "null"]
+          enum: [home, business, null]
+
+    BudgetInput:
+      type: object
+      required: [categoryId, amount, period, startDate]
+      properties:
+        categoryId:
+          type: integer
+        amount:
+          type: number
+        period:
+          type: string
+          enum: [monthly, weekly, yearly]
+        startDate:
+          type: string
+          format: date
+        type:
+          type: ["string", "null"]
+          enum: [home, business, null]
+
+    BudgetUpdate:
+      type: object
+      properties:
+        amount:
+          type: number
+        period:
+          type: string
+          enum: [monthly, weekly, yearly]
+        startDate:
+          type: string
+          format: date
+        type:
+          type: ["string", "null"]
+          enum: [home, business, null]
+
+    BudgetStatus:
+      type: object
+      required: [id, categoryId, categoryName, amount, period, spent, remaining, percentUsed]
+      properties:
+        id:
+          type: integer
+        categoryId:
+          type: integer
+        categoryName:
+          type: string
+        categoryColor:
+          type: string
+        amount:
+          type: number
+        period:
+          type: string
+        spent:
+          type: number
+        remaining:
+          type: number
+        percentUsed:
+          type: number
+        type:
+          type: ["string", "null"]
+
+    DashboardSummary:
+      type: object
+      required: [totalBalance, monthlyIncome, monthlyExpenses, netCashFlow, accountCount, transactionCount]
+      properties:
+        totalBalance:
+          type: number
+        monthlyIncome:
+          type: number
+        monthlyExpenses:
+          type: number
+        netCashFlow:
+          type: number
+        accountCount:
+          type: integer
+        transactionCount:
+          type: integer
+
+    CategorySpending:
+      type: object
+      required: [categoryId, categoryName, categoryColor, amount, transactionCount, percentage]
+      properties:
+        categoryId:
+          type: ["integer", "null"]
+        categoryName:
+          type: string
+        categoryColor:
+          type: string
+        amount:
+          type: number
+        transactionCount:
+          type: integer
+        percentage:
+          type: number
+
+    MonthlyReport:
+      type: object
+      required: [month, income, expenses, net]
+      properties:
+        month:
+          type: string
+        income:
+          type: number
+        expenses:
+          type: number
+        net:
+          type: number
