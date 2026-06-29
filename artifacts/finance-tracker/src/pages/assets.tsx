@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Building2, Wrench, CreditCard, TrendingDown, Plus, Trash2,
   Pencil, X, AlertTriangle, CheckCircle, ChevronDown, ChevronRight,
-  Calculator, FileText,
+  Calculator, FileText, Star, Save,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -37,6 +37,13 @@ type CreditCard = {
   entityName: string | null; entityColor: string | null;
   utilizationPct: number | null; monthlyInterestCost: number; annualInterestCost: number;
 };
+type CreditScoreLog = {
+  id: number; whose: string; score: number; bureau: string; scoreDate: string; notes: string | null; createdAt: string;
+};
+const BUREAUS = ["transunion", "equifax", "experian"] as const;
+const BUREAU_LABELS: Record<string, string> = { transunion: "TransUnion", equifax: "Equifax", experian: "Experian" };
+const SCORE_COLOR = (s: number) => s >= 800 ? "text-green-400" : s >= 740 ? "text-green-500" : s >= 670 ? "text-yellow-400" : s >= 580 ? "text-orange-400" : "text-red-400";
+const SCORE_LABEL = (s: number) => s >= 800 ? "Exceptional" : s >= 740 ? "Very Good" : s >= 670 ? "Good" : s >= 580 ? "Fair" : "Poor";
 
 const ASSET_TYPES = [
   { value: "building_commercial", label: "Commercial Building" },
@@ -185,7 +192,7 @@ function AssetForm({ entities, initial, onSave, onCancel, saving, year }: {
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────────
-type Tab = "depreciation" | "interest" | "credit-cards";
+type Tab = "depreciation" | "interest" | "credit-cards" | "credit";
 
 export default function Assets() {
   const [year, setYear] = useState(CY);
@@ -194,6 +201,11 @@ export default function Assets() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [loans, setLoans] = useState<LoanWithInterest[]>([]);
   const [cards, setCards] = useState<CreditCard[]>([]);
+  const [creditScores, setCreditScores] = useState<CreditScoreLog[]>([]);
+  const [creditNotes, setCreditNotes] = useState("");
+  const [notesSaved, setNotesSaved] = useState(true);
+  const [showAddScore, setShowAddScore] = useState(false);
+  const [scoreForm, setScoreForm] = useState({ whose: "self", score: "", bureau: "transunion", scoreDate: new Date().toISOString().slice(0, 10), notes: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showAddAsset, setShowAddAsset] = useState(false);
@@ -202,6 +214,7 @@ export default function Assets() {
   const [editCard, setEditCard] = useState<CreditCard | null>(null);
   const [cardForm, setCardForm] = useState({ entityId: "", cardName: "", lenderName: "", last4: "", currentBalance: "", creditLimit: "", interestRate: "", minimumPayment: "", isBusinessCard: true, ytdInterestPaid: "0", status: "active", notes: "" });
   const [interestInputs, setInterestInputs] = useState<Record<number, string>>({});
+  const notesTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const loadAll = useCallback(() => {
     setLoading(true);
@@ -210,12 +223,15 @@ export default function Assets() {
       fetch(`${BASE}/api/assets/depreciation?year=${year}`, { credentials: "include" }).then((r) => r.json()),
       fetch(`${BASE}/api/assets/loans-with-interest?year=${year}`, { credentials: "include" }).then((r) => r.json()),
       fetch(`${BASE}/api/assets/credit-cards`, { credentials: "include" }).then((r) => r.json()),
-    ]).then(([ents, deps, lns, ccs]) => {
+      fetch(`${BASE}/api/assets/credit-scores`, { credentials: "include" }).then((r) => r.json()),
+      fetch(`${BASE}/api/assets/credit-notes`, { credentials: "include" }).then((r) => r.json()),
+    ]).then(([ents, deps, lns, ccs, scores, notesRes]) => {
       setEntities(Array.isArray(ents) ? ents : []);
       setAssets(Array.isArray(deps) ? deps : []);
       setLoans(Array.isArray(lns) ? lns : []);
       setCards(Array.isArray(ccs) ? ccs : []);
-      // Pre-fill interest inputs from existing logs
+      setCreditScores(Array.isArray(scores) ? scores : []);
+      setCreditNotes(notesRes?.notes ?? "");
       const inputs: Record<number, string> = {};
       if (Array.isArray(lns)) {
         for (const l of lns as LoanWithInterest[]) {
@@ -280,6 +296,39 @@ export default function Assets() {
     loadAll();
   };
 
+  // Credit scores
+  const addScore = async () => {
+    if (!scoreForm.score || isNaN(parseInt(scoreForm.score))) return;
+    setSaving(true);
+    await fetch(`${BASE}/api/assets/credit-scores`, {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...scoreForm, score: parseInt(scoreForm.score) }),
+    });
+    setScoreForm({ whose: "self", score: "", bureau: "transunion", scoreDate: new Date().toISOString().slice(0, 10), notes: "" });
+    setShowAddScore(false);
+    setSaving(false);
+    loadAll();
+  };
+  const deleteScore = async (id: number) => {
+    await fetch(`${BASE}/api/assets/credit-scores/${id}`, { method: "DELETE", credentials: "include" });
+    loadAll();
+  };
+  const saveNotes = async (text: string) => {
+    await fetch(`${BASE}/api/assets/credit-notes`, {
+      method: "POST", credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ notes: text }),
+    });
+    setNotesSaved(true);
+  };
+  const onNotesChange = (text: string) => {
+    setCreditNotes(text);
+    setNotesSaved(false);
+    if (notesTimerRef.current) clearTimeout(notesTimerRef.current);
+    notesTimerRef.current = setTimeout(() => saveNotes(text), 1500);
+  };
+
   const openEditCard = (c: CreditCard) => {
     setCardForm({ entityId: String(c.entityId ?? ""), cardName: c.cardName, lenderName: c.lenderName, last4: c.last4 ?? "", currentBalance: c.currentBalance, creditLimit: c.creditLimit ?? "", interestRate: c.interestRate, minimumPayment: c.minimumPayment ?? "", isBusinessCard: c.isBusinessCard, ytdInterestPaid: c.ytdInterestPaid, status: c.status, notes: c.notes ?? "" });
     setEditCard(c);
@@ -297,10 +346,19 @@ export default function Assets() {
   const totalCCInterest = cards.filter((c) => c.isBusinessCard).reduce((s, c) => s + parseFloat(c.ytdInterestPaid), 0);
   const totalDeductions = totalAnnualDepreciation + totalLoanInterest + totalCCInterest;
 
+  // Derived credit data
+  const latestScores: Record<string, Record<string, CreditScoreLog>> = {};
+  for (const s of creditScores) {
+    if (!latestScores[s.whose]) latestScores[s.whose] = {};
+    const existing = latestScores[s.whose][s.bureau];
+    if (!existing || s.scoreDate > existing.scoreDate) latestScores[s.whose][s.bureau] = s;
+  }
+
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "depreciation", label: "Depreciation Schedules", count: assets.length },
     { id: "interest", label: "Loan Interest", count: loans.length },
     { id: "credit-cards", label: "Credit Cards", count: cards.length },
+    { id: "credit", label: "Credit Scores", count: creditScores.length || undefined },
   ];
 
   return (
@@ -687,6 +745,154 @@ export default function Assets() {
               <Plus className="w-4 h-4" />Add another card
             </button>
           )}
+        </div>
+      )}
+
+      {/* ── CREDIT SCORES TAB ── */}
+      {tab === "credit" && (
+        <div className="space-y-6">
+          <div className="rounded-xl border border-blue-500/30 bg-blue-500/8 px-4 py-3 text-xs text-blue-300 flex items-start gap-2">
+            <Star className="w-4 h-4 flex-shrink-0 mt-0.5" />
+            <span>Log your scores from <strong>Credit Karma</strong>, your bank's credit monitoring, or any bureau report. Scores aren't fetched automatically — paste or type them here. Use the notepad below to store anything else from Credit Karma.</span>
+          </div>
+
+          {/* Current scores grid */}
+          {(latestScores["self"] || latestScores["spouse"]) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {(["self", "spouse"] as const).map((whose) => {
+                const scores = latestScores[whose];
+                if (!scores) return null;
+                const avgScore = Math.round(Object.values(scores).reduce((s, r) => s + r.score, 0) / Object.values(scores).length);
+                return (
+                  <Card key={whose} title={whose === "self" ? "Your Scores" : "Spouse Scores"} icon={<Star className="w-4 h-4 text-muted-foreground" />}>
+                    <div className="text-center mb-4">
+                      <p className={`text-4xl font-bold tabular-nums ${SCORE_COLOR(avgScore)}`}>{avgScore}</p>
+                      <p className={`text-sm font-medium mt-1 ${SCORE_COLOR(avgScore)}`}>{SCORE_LABEL(avgScore)}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">Average across bureaus</p>
+                    </div>
+                    <div className="space-y-2">
+                      {BUREAUS.map((b) => {
+                        const entry = scores[b];
+                        if (!entry) return null;
+                        return (
+                          <div key={b} className="flex items-center justify-between text-sm">
+                            <span className="text-muted-foreground">{BUREAU_LABELS[b]}</span>
+                            <div className="flex items-center gap-3">
+                              <span className={`font-bold tabular-nums ${SCORE_COLOR(entry.score)}`}>{entry.score}</span>
+                              <span className="text-xs text-muted-foreground">{entry.scoreDate}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Add score form */}
+          <Card
+            title="Log a Credit Score"
+            icon={<Plus className="w-4 h-4 text-muted-foreground" />}
+            action={
+              !showAddScore
+                ? <button onClick={() => setShowAddScore(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-primary text-primary-foreground hover:opacity-90"><Plus className="w-3.5 h-3.5" />Add Score</button>
+                : undefined
+            }
+          >
+            {!showAddScore && creditScores.length === 0 && (
+              <div className="text-center py-8 space-y-3">
+                <Star className="w-10 h-10 mx-auto text-muted-foreground/30" />
+                <p className="font-medium">No scores logged yet</p>
+                <p className="text-sm text-muted-foreground">Log your credit scores from Credit Karma, your bank portal, or directly from Equifax / TransUnion / Experian. Track them over time to watch your progress.</p>
+                <button onClick={() => setShowAddScore(true)} className="mt-2 px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity">+ Log First Score</button>
+              </div>
+            )}
+            {showAddScore && (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">Whose score</label>
+                    <select value={scoreForm.whose} onChange={(e) => setScoreForm((p) => ({ ...p, whose: e.target.value }))} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring">
+                      <option value="self">Mine</option>
+                      <option value="spouse">Spouse</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">Bureau</label>
+                    <select value={scoreForm.bureau} onChange={(e) => setScoreForm((p) => ({ ...p, bureau: e.target.value }))} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring">
+                      {BUREAUS.map((b) => <option key={b} value={b}>{BUREAU_LABELS[b]}</option>)}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">Score (300–850)</label>
+                    <input autoFocus type="number" min={300} max={850} value={scoreForm.score} onChange={(e) => setScoreForm((p) => ({ ...p, score: e.target.value }))} placeholder="720" className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">Date checked</label>
+                    <input type="date" value={scoreForm.scoreDate} onChange={(e) => setScoreForm((p) => ({ ...p, scoreDate: e.target.value }))} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <label className="text-xs text-muted-foreground">Notes (optional)</label>
+                    <input type="text" value={scoreForm.notes} onChange={(e) => setScoreForm((p) => ({ ...p, notes: e.target.value }))} placeholder="e.g. after paying off Chase card..." className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none" />
+                  </div>
+                </div>
+                <div className="flex gap-3">
+                  <button onClick={() => setShowAddScore(false)} className="flex-1 py-2 rounded-lg border border-border text-sm hover:bg-muted transition-colors">Cancel</button>
+                  <button onClick={addScore} disabled={saving || !scoreForm.score} className="flex-1 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50 transition-opacity">{saving ? "Saving…" : "Save Score"}</button>
+                </div>
+              </div>
+            )}
+
+            {/* Score history */}
+            {creditScores.length > 0 && !showAddScore && (
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-3">History</p>
+                {[...creditScores].reverse().map((s) => (
+                  <div key={s.id} className="flex items-center justify-between group py-2 border-b border-border/50 last:border-0">
+                    <div className="flex items-center gap-3">
+                      <span className={`font-bold text-lg tabular-nums w-12 ${SCORE_COLOR(s.score)}`}>{s.score}</span>
+                      <div>
+                        <div className="flex items-center gap-1.5 text-xs">
+                          <span className="font-medium">{s.whose === "self" ? "Mine" : "Spouse"}</span>
+                          <span className="text-muted-foreground">·</span>
+                          <span className="text-muted-foreground">{BUREAU_LABELS[s.bureau]}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <span>{s.scoreDate}</span>
+                          {s.notes && <><span>·</span><span className="italic">{s.notes}</span></>}
+                        </div>
+                      </div>
+                    </div>
+                    <button onClick={() => deleteScore(s.id)} className="opacity-0 group-hover:opacity-100 p-1.5 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Freeform notepad */}
+          <Card title="Credit Karma Notepad" icon={<FileText className="w-4 h-4 text-muted-foreground" />}>
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">Paste anything from Credit Karma here — account summaries, alerts, derogatory marks, recommended actions. Auto-saves as you type.</p>
+              <textarea
+                value={creditNotes}
+                onChange={(e) => onNotesChange(e.target.value)}
+                rows={12}
+                placeholder={"Paste from Credit Karma:\n\n• TransUnion score: 745 (Very Good)\n• Equifax score: 738 (Good)\n• Negative marks: none\n• Credit utilization: 12%\n• Oldest account: 8 years\n• Recent inquiries: 2 (auto loan)\n\nRecommendations:\n• Keep utilization under 10% for best score\n• Dispute item on Equifax re: closed account..."}
+                className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring resize-y font-mono leading-relaxed"
+              />
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{creditNotes.length} characters</span>
+                <span className={`flex items-center gap-1 ${notesSaved ? "text-green-500" : "text-muted-foreground"}`}>
+                  {notesSaved ? <><CheckCircle className="w-3 h-3" /> Saved</> : <><Save className="w-3 h-3" /> Saving…</>}
+                </span>
+              </div>
+            </div>
+          </Card>
         </div>
       )}
     </div>

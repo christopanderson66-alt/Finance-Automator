@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { db, entitiesTable, businessLoansTable } from "@workspace/db";
 import { depreciationSchedulesTable, loanInterestLogsTable, creditCardDebtsTable } from "@workspace/db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, asc } from "drizzle-orm";
 import { computeAnnualDepreciation } from "../lib/depreciation";
+import { creditScoreLogsTable, appSettingsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -187,6 +188,47 @@ router.patch("/assets/credit-cards/:id", async (req, res): Promise<void> => {
 
 router.delete("/assets/credit-cards/:id", async (req, res): Promise<void> => {
   await db.delete(creditCardDebtsTable).where(eq(creditCardDebtsTable.id, parseInt(req.params.id)));
+  res.json({ ok: true });
+});
+
+// ── Credit score routes ───────────────────────────────────────────────────────
+
+router.get("/assets/credit-scores", async (_req, res): Promise<void> => {
+  const rows = await db.select().from(creditScoreLogsTable).orderBy(asc(creditScoreLogsTable.scoreDate));
+  res.json(rows);
+});
+
+router.post("/assets/credit-scores", async (req, res): Promise<void> => {
+  const { whose, score, bureau, scoreDate, notes } = req.body as Record<string, unknown>;
+  const [created] = await db.insert(creditScoreLogsTable).values({
+    whose: String(whose ?? "self"),
+    score: parseInt(String(score)),
+    bureau: String(bureau ?? "transunion"),
+    scoreDate: String(scoreDate),
+    notes: notes ? String(notes) : null,
+  }).returning();
+  res.status(201).json(created);
+});
+
+router.delete("/assets/credit-scores/:id", async (req, res): Promise<void> => {
+  await db.delete(creditScoreLogsTable).where(eq(creditScoreLogsTable.id, parseInt(req.params.id)));
+  res.json({ ok: true });
+});
+
+// Freeform notes — stored in app_settings as key="credit_karma_notes"
+router.get("/assets/credit-notes", async (_req, res): Promise<void> => {
+  const [row] = await db.select().from(appSettingsTable).where(eq(appSettingsTable.key, "credit_karma_notes")).limit(1);
+  res.json({ notes: row?.value ?? "" });
+});
+
+router.post("/assets/credit-notes", async (req, res): Promise<void> => {
+  const notes = String(req.body.notes ?? "");
+  const existing = await db.select({ id: appSettingsTable.id }).from(appSettingsTable).where(eq(appSettingsTable.key, "credit_karma_notes")).limit(1);
+  if (existing.length > 0) {
+    await db.update(appSettingsTable).set({ value: notes }).where(eq(appSettingsTable.key, "credit_karma_notes"));
+  } else {
+    await db.insert(appSettingsTable).values({ key: "credit_karma_notes", value: notes });
+  }
   res.json({ ok: true });
 });
 
