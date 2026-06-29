@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import {
-  Receipt, AlertTriangle, CheckCircle, TrendingDown, DollarSign,
+  Receipt, AlertTriangle, CheckCircle, TrendingDown, TrendingUp, DollarSign,
   Plus, Trash2, Building2, ChevronDown, ChevronRight, X, Pencil, Info,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
@@ -390,6 +390,8 @@ export default function Taxes() {
   const [paymentModal, setPaymentModal] = useState<{ q: number; j: string } | null>(null);
   const [showAddAdj, setShowAddAdj] = useState(false);
   const [adjForm, setAdjForm] = useState({ itemType: "deduction", category: "Other Deduction", description: "", amount: "", entityId: "", appliesTo: "both" });
+  const [bracketPos, setBracketPos] = useState<Record<string, unknown> | null>(null);
+  const [sepIraData, setSepIraData] = useState<Record<string, unknown> | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -417,6 +419,13 @@ export default function Taxes() {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (profile) loadEstimate(); }, [profile, loadEstimate]);
+  useEffect(() => {
+    if (!profile) return;
+    Promise.all([
+      fetch(`${BASE}/api/taxes/bracket-position?year=${year}`, { credentials: "include" }).then((r) => r.json()),
+      fetch(`${BASE}/api/taxes/sep-ira-max?year=${year}`, { credentials: "include" }).then((r) => r.json()),
+    ]).then(([bp, sep]) => { setBracketPos(bp); setSepIraData(sep); });
+  }, [profile, year]);
 
   const saveProfile = async (data: TaxProfile) => {
     setSaving(true);
@@ -625,6 +634,84 @@ export default function Taxes() {
                   <QuarterlyTimeline estimate={estimate} payments={payments} onAddPayment={(q, j) => setPaymentModal({ q, j })} />
                 </SectionCard>
               </div>
+
+              {/* Bracket Position */}
+              {bracketPos && (
+                <div className="lg:col-span-2">
+                  <SectionCard title="Tax Bracket Position & Roth Conversion Opportunity" icon={<TrendingUp className="w-4 h-4 text-muted-foreground" />}>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                      <div className="bg-background rounded-xl p-4 border border-border">
+                        <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Taxable Income</p>
+                        <p className="text-xl font-bold">{fmt(bracketPos.taxableIncome as number)}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">AGI: {fmt(bracketPos.agi as number)}</p>
+                      </div>
+                      <div className="bg-background rounded-xl p-4 border border-border">
+                        <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Current Bracket</p>
+                        <p className="text-xl font-bold text-amber-400">{(bracketPos.currentBracketRate as number)}%</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {bracketPos.currentBracketMax ? `up to ${fmt(bracketPos.currentBracketMax as number)}` : "top bracket"}
+                        </p>
+                      </div>
+                      <div className="bg-background rounded-xl p-4 border border-border">
+                        <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Roth Conversion Room</p>
+                        {bracketPos.rothConversionOpportunity ? (
+                          <>
+                            <p className="text-xl font-bold text-green-500">{fmt(bracketPos.rothConversionOpportunity as number)}</p>
+                            <p className="text-xs text-muted-foreground mt-0.5">before hitting {bracketPos.nextBracketRate as number}% bracket</p>
+                          </>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">Top bracket or no room</p>
+                        )}
+                      </div>
+                    </div>
+                    {/* Bracket ladder */}
+                    <div className="space-y-1.5">
+                      {((bracketPos.bracketDetails as Array<{ rate: number; min: number; max: number | null; isCurrent: boolean; isPassed: boolean; taxInBracket: number }>) ?? []).map((b) => (
+                        <div key={b.rate} className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm ${b.isCurrent ? "bg-amber-500/10 border border-amber-500/30" : b.isPassed ? "bg-green-500/5" : "bg-muted/20"}`}>
+                          <span className={`font-semibold w-8 flex-shrink-0 ${b.isCurrent ? "text-amber-400" : b.isPassed ? "text-green-500" : "text-muted-foreground"}`}>{b.rate}%</span>
+                          <span className="text-xs text-muted-foreground flex-1">{fmt(b.min)} – {b.max ? fmt(b.max) : "∞"}</span>
+                          {b.isCurrent && <span className="text-xs bg-amber-500/15 text-amber-400 px-2 py-0.5 rounded-full">You are here</span>}
+                          {b.isPassed && !b.isCurrent && <span className="text-xs text-green-500/60">{fmt(b.taxInBracket)} paid</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </SectionCard>
+                </div>
+              )}
+
+              {/* SEP-IRA Max */}
+              {sepIraData && (
+                <div className="lg:col-span-2">
+                  <SectionCard title={`SEP-IRA Max Contribution (${year})`} icon={<DollarSign className="w-4 h-4 text-muted-foreground" />}>
+                    <div className="flex items-center justify-between mb-4 p-4 bg-green-500/5 border border-green-500/20 rounded-xl">
+                      <div>
+                        <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Max SEP-IRA</p>
+                        <p className="text-2xl font-bold text-green-500">{fmt(sepIraData.totalMaxSEPContribution as number)}</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">across all entities · cap: {fmt(sepIraData.sepIraLimit as number)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-muted-foreground">Net SE Income</p>
+                        <p className="text-lg font-semibold">{fmt(sepIraData.totalNetSEIncome as number)}</p>
+                      </div>
+                    </div>
+                    <div className="space-y-3">
+                      {((sepIraData.entityBreakdown as Array<{ entityName: string; entityColor: string; netProfit: number; netSEIncome: number; maxSEPContribution: number; note: string }>) ?? []).map((e) => (
+                        <div key={e.entityName} className="flex items-center gap-3 py-2.5 border-b border-border last:border-0">
+                          <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: e.entityColor }} />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-medium">{e.entityName}</p>
+                            <p className="text-xs text-muted-foreground">{e.note}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-green-500">{fmt(e.maxSEPContribution)}</p>
+                            <p className="text-xs text-muted-foreground">from {fmt(e.netProfit)} profit</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </SectionCard>
+                </div>
+              )}
             </div>
           )}
 

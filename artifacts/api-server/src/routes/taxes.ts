@@ -446,4 +446,121 @@ router.get("/taxes/estimate", async (req, res): Promise<void> => {
   });
 });
 
+// Bracket position — shows where current-year income sits in brackets and Roth conversion room
+router.get("/taxes/bracket-position", async (req, res): Promise<void> => {
+  const year = parseInt(String(req.query.year ?? new Date().getFullYear()));
+  const [profile] = await db.select().from(taxProfileTable).where(eq(taxProfileTable.taxYear, year)).limit(1);
+  if (!profile) { res.json(null); return; }
+
+  // Fetch estimate to get current taxable income
+  const today = new Date().toISOString().slice(0, 10);
+  const yearStart = `${year}-01-01`;
+
+  const txRows = await db
+    .select({
+      entityId: transactionsTable.entityId,
+      revenue: sql<string>`sum(case when ${transactionsTable.amount} < 0 then abs(${transactionsTable.amount}) else 0 end)`,
+      expenses: sql<string>`sum(case when ${transactionsTable.amount} > 0 then ${transactionsTable.amount} else 0 end)`,
+    })
+    .from(transactionsTable)
+    .where(and(gte(transactionsTable.date, yearStart), lte(transactionsTable.date, today), isNotNull(transactionsTable.entityId)))
+    .groupBy(transactionsTable.entityId);
+
+  const totalNetProfit = txRows.reduce((s, r) => s + Math.max(0, parseFloat(r.revenue ?? "0") - parseFloat(r.expenses ?? "0")), 0);
+  const spouseW2 = parseFloat(String(profile.spouseW2Income ?? 0));
+  const seTax = computeSETax(totalNetProfit);
+  const halfSE = seTax / 2;
+  const health = parseFloat(String(profile.healthInsurancePremiumAnnual ?? 0));
+  const sepIra = parseFloat(String(profile.sepIraContributionYtd ?? 0));
+  const agi = Math.max(0, totalNetProfit + spouseW2 - halfSE - health - sepIra);
+  const stdDed = getStdDeduction(profile.filingStatus);
+  const taxableIncome = Math.max(0, agi - stdDed);
+
+  const brackets = getBrackets(profile.filingStatus);
+  let currentBracketIdx = brackets.findIndex((b, i) => taxableIncome >= b.min && (taxableIncome < b.max || b.max === Infinity));
+  if (currentBracketIdx < 0) currentBracketIdx = 0;
+  const currentBracket = brackets[currentBracketIdx];
+  const nextBracket = brackets[currentBracketIdx + 1] ?? null;
+  const roomInCurrentBracket = currentBracket.max === Infinity ? null : Math.max(0, currentBracket.max - taxableIncome);
+  const rothConversionOpportunity = roomInCurrentBracket != null && roomInCurrentBracket > 0 ? roomInCurrentBracket : null;
+
+  const bracketDetails = brackets.map((b, i) => ({
+    rate: b.rate * 100,
+    min: b.min,
+    max: b.max === Infinity ? null : b.max,
+    isCurrent: i === currentBracketIdx,
+    isPassed: taxableIncome >= b.max,
+    taxInBracket: i < currentBracketIdx ? (b.max - b.min) * b.rate : i === currentBracketIdx ? (taxableIncome - b.min) * b.rate : 0,
+  }));
+
+  res.json({
+    taxableIncome,
+    agi,
+    currentBracketRate: currentBracket.rate * 100,
+    currentBracketMin: currentBracket.min,
+    currentBracketMax: currentBracket.max === Infinity ? null : currentBracket.max,
+    nextBracketRate: nextBracket ? nextBracket.rate * 100 : null,
+    roomInCurrentBracket,
+    rothConversionOpportunity,
+    bracketDetails,
+    filingStatus: profile.filingStatus,
+    year,
+  });
+});
+
+// SEP-IRA max contribution per entity based on net SE income
+router.get("/taxes/sep-ira-max", async (req, res): Promise<void> => {
+  const year = parseInt(String(req.query.year ?? new Date().getFullYear()));
+  const today = new Date().toISOString().slice(0, 10);
+  const yearStart = `${year}-01-01`;
+
+  const entities = await db.select().from(entitiesTable);
+
+  const txRows = await db
+    .select({
+      entityId: transactionsTable.entityId,
+      revenue: sql<string>`sum(case when ${transactionsTable.amount} < 0 then abs(${transactionsTable.amount}) else 0 end)`,
+      expenses: sql<string>`sum(case when ${transactionsTable.amount} > 0 then ${transactionsTable.amount} else 0 end)`,
+    })
+    .from(transactionsTable)
+    .where(and(gte(transactionsTable.date, yearStart), lte(transactionsTable.date, today), isNotNull(transactionsTable.entityId)))
+    .groupBy(transactionsTable.entityId);
+
+  const entityMap = new Map(entities.map((e) => [e.id, e]));
+  let totalNetSE = 0;
+
+  const breakdown = txRows.map((r) => {
+    const rev = parseFloat(r.revenue ?? "0");
+    const exp = parseFloat(r.expenses ?? "0");
+    const netProfit = Math.max(0, rev - exp);
+    const seBase = netProfit * 0.9235;
+    const seTax = computeSETax(netProfit);
+    const netSEIncome = netProfit - seTax / 2;
+    const maxSEP = Math.min(SEP_IRA_MAX_2025, netSEIncome * 0.25);
+    totalNetSE += netSEIncome;
+    return {
+      entityId: r.entityId,
+      entityName: r.entityId ? (entityMap.get(r.entityId)?.name ?? "Unknown") : "Personal",
+      entityColor: r.entityId ? (entityMap.get(r.entityId)?.color ?? "#64748b") : "#64748b",
+      grossRevenue: rev,
+      businessExpenses: exp,
+      netProfit,
+      netSEIncome: Math.round(netSEIncome * 100) / 100,
+      maxSEPContribution: Math.max(0, Math.round(maxSEP * 100) / 100),
+      note: netProfit <= 0 ? "No profit — no SEP-IRA allowed" : `25% of net SE income ($${Math.round(netSEIncome).toLocaleString()}), capped at $${SEP_IRA_MAX_2025.toLocaleString()}`,
+    };
+  });
+
+  const totalMaxSEP = Math.min(SEP_IRA_MAX_2025, totalNetSE * 0.25);
+
+  res.json({
+    year,
+    entityBreakdown: breakdown,
+    totalNetSEIncome: Math.round(totalNetSE * 100) / 100,
+    totalMaxSEPContribution: Math.max(0, Math.round(totalMaxSEP * 100) / 100),
+    sepIraLimit: SEP_IRA_MAX_2025,
+    note: "SEP-IRA is funded per employer (entity). If you have multiple LLCs, each can contribute separately based on its own net profit.",
+  });
+});
+
 export default router;

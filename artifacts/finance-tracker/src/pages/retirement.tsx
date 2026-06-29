@@ -89,7 +89,184 @@ function InputField({ label, value, onChange, type = "number", min, max, step, s
   );
 }
 
-type Tab = "projection" | "accounts" | "contributions";
+// ── Rebalancing Panel ──────────────────────────────────────────────────────
+const ASSET_CLASSES = ["US Stocks", "Intl Stocks", "Bonds", "Real Estate", "Cash", "Other"] as const;
+type AssetClass = (typeof ASSET_CLASSES)[number];
+const CLASS_COLORS: Record<AssetClass, string> = {
+  "US Stocks": "#6366f1", "Intl Stocks": "#22c55e", "Bonds": "#f59e0b",
+  "Real Estate": "#ec4899", "Cash": "#94a3b8", "Other": "#8b5cf6",
+};
+
+function RebalancingPanel({ accounts, totalBalance }: { accounts: RetirementAccount[]; totalBalance: number }) {
+  const storageKey = "rebalancing_targets_v1";
+  const [accountTargets, setAccountTargets] = useState<Record<number, AssetClass>>(() => {
+    try { return JSON.parse(localStorage.getItem(storageKey + "_acct") ?? "{}"); } catch { return {}; }
+  });
+  const [targetAlloc, setTargetAlloc] = useState<Record<AssetClass, number>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+      return { "US Stocks": 60, "Intl Stocks": 20, "Bonds": 10, "Real Estate": 5, "Cash": 3, "Other": 2, ...saved };
+    } catch { return { "US Stocks": 60, "Intl Stocks": 20, "Bonds": 10, "Real Estate": 5, "Cash": 3, "Other": 2 }; }
+  });
+  const [editing, setEditing] = useState(false);
+  const [draftTargets, setDraftTargets] = useState({ ...targetAlloc });
+  const tolerance = 5;
+
+  const totalTarget = Object.values(targetAlloc).reduce((s, v) => s + v, 0);
+  const draftTotal = Object.values(draftTargets).reduce((s, v) => s + v, 0);
+
+  const saveTargets = () => {
+    setTargetAlloc(draftTargets);
+    localStorage.setItem(storageKey, JSON.stringify(draftTargets));
+    setEditing(false);
+  };
+
+  const setAccountClass = (id: number, cls: AssetClass) => {
+    const next = { ...accountTargets, [id]: cls };
+    setAccountTargets(next);
+    localStorage.setItem(storageKey + "_acct", JSON.stringify(next));
+  };
+
+  // Compute current allocation by asset class
+  const currentByClass: Record<AssetClass, number> = { "US Stocks": 0, "Intl Stocks": 0, "Bonds": 0, "Real Estate": 0, "Cash": 0, "Other": 0 };
+  for (const acct of accounts) {
+    const cls = (accountTargets[acct.id] as AssetClass) ?? "US Stocks";
+    currentByClass[cls] = (currentByClass[cls] ?? 0) + acct.currentBalance;
+  }
+
+  const currentPct = (cls: AssetClass) => totalBalance > 0 ? (currentByClass[cls] / totalBalance) * 100 : 0;
+  const drift = (cls: AssetClass) => currentPct(cls) - targetAlloc[cls];
+  const needsRebalance = ASSET_CLASSES.some((c) => Math.abs(drift(c)) > tolerance);
+
+  if (accounts.length === 0) {
+    return (
+      <div className="bg-card border border-border rounded-xl p-10 text-center space-y-2">
+        <TrendingUp className="w-10 h-10 mx-auto text-muted-foreground/30" />
+        <p className="font-medium">Add accounts first</p>
+        <p className="text-sm text-muted-foreground">Go to the Accounts tab to add your retirement accounts, then set target allocations here.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Status Banner */}
+      <div className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${needsRebalance ? "bg-amber-500/10 border-amber-500/30" : "bg-green-500/10 border-green-500/30"}`}>
+        {needsRebalance ? <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" /> : <CheckCircle className="w-4 h-4 text-green-500 flex-shrink-0" />}
+        <div className="text-sm">
+          <span className={`font-semibold ${needsRebalance ? "text-amber-500" : "text-green-500"}`}>
+            {needsRebalance ? "Rebalancing recommended" : "Portfolio is balanced"}
+          </span>
+          <span className="text-muted-foreground ml-1">· tolerance ±{tolerance}% per asset class</span>
+        </div>
+      </div>
+
+      {/* Allocation bars */}
+      <div className="bg-card border border-border rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <p className="text-sm font-semibold">Target vs Current Allocation</p>
+          <button onClick={() => { setDraftTargets({ ...targetAlloc }); setEditing((v) => !v); }} className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+            {editing ? "Cancel" : "Edit Targets"}
+          </button>
+        </div>
+
+        {editing ? (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">Set your target allocation percentages. Total should equal 100%.</p>
+            {ASSET_CLASSES.map((cls) => (
+              <div key={cls} className="flex items-center gap-3">
+                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: CLASS_COLORS[cls] }} />
+                <span className="text-sm w-28 flex-shrink-0">{cls}</span>
+                <input type="number" min={0} max={100} step={1} value={draftTargets[cls]}
+                  onChange={(e) => setDraftTargets((p) => ({ ...p, [cls]: Math.max(0, parseFloat(e.target.value) || 0) }))}
+                  className="w-20 bg-background border border-border rounded-lg px-2 py-1 text-sm text-right focus:outline-none focus:ring-1 focus:ring-ring" />
+                <span className="text-xs text-muted-foreground">%</span>
+              </div>
+            ))}
+            <div className={`text-xs font-medium ${Math.abs(draftTotal - 100) < 0.01 ? "text-green-500" : "text-amber-400"}`}>
+              Total: {draftTotal.toFixed(1)}% {Math.abs(draftTotal - 100) < 0.01 ? "✓" : "(should be 100%)"}
+            </div>
+            <button onClick={saveTargets} disabled={Math.abs(draftTotal - 100) >= 0.5} className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 disabled:opacity-50">Save Targets</button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {ASSET_CLASSES.map((cls) => {
+              const cur = currentPct(cls);
+              const tgt = targetAlloc[cls];
+              const d = drift(cls);
+              const over = d > tolerance;
+              const under = d < -tolerance;
+              return (
+                <div key={cls} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: CLASS_COLORS[cls] }} />
+                      <span className="font-medium">{cls}</span>
+                    </div>
+                    <div className="flex items-center gap-3 text-muted-foreground">
+                      <span>Target: <strong className="text-foreground">{tgt}%</strong></span>
+                      <span>Current: <strong className={over ? "text-red-400" : under ? "text-blue-400" : "text-green-500"}>{cur.toFixed(1)}%</strong></span>
+                      {(over || under) && <span className={`px-1.5 py-0.5 rounded-full text-xs ${over ? "bg-red-500/10 text-red-400" : "bg-blue-500/10 text-blue-400"}`}>{over ? `+${d.toFixed(1)}% overweight` : `${d.toFixed(1)}% underweight`}</span>}
+                    </div>
+                  </div>
+                  <div className="h-3 bg-muted rounded-full relative overflow-hidden">
+                    <div className="absolute h-full rounded-full opacity-30" style={{ width: `${tgt}%`, backgroundColor: CLASS_COLORS[cls] }} />
+                    <div className="absolute h-full rounded-full" style={{ width: `${Math.min(100, cur)}%`, backgroundColor: CLASS_COLORS[cls] }} />
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-xs text-muted-foreground">Total classified: {totalTarget}% of targets allocated</p>
+          </div>
+        )}
+      </div>
+
+      {/* Account → Asset Class assignment */}
+      <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+        <p className="text-sm font-semibold">Assign Accounts to Asset Classes</p>
+        <p className="text-xs text-muted-foreground">Tell us what each account holds so we can compute your current allocation.</p>
+        <div className="space-y-2.5">
+          {accounts.map((a) => (
+            <div key={a.id} className="flex items-center gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium truncate">{a.accountName}</p>
+                <p className="text-xs text-muted-foreground">{fmt(a.currentBalance)}</p>
+              </div>
+              <select value={(accountTargets[a.id] as AssetClass) ?? "US Stocks"} onChange={(e) => setAccountClass(a.id, e.target.value as AssetClass)}
+                className="bg-background border border-border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-ring">
+                {ASSET_CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Rebalancing actions if needed */}
+      {needsRebalance && totalBalance > 0 && (
+        <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+          <p className="text-sm font-semibold">Suggested Actions</p>
+          <div className="space-y-2">
+            {ASSET_CLASSES.filter((c) => Math.abs(drift(c)) > tolerance).map((cls) => {
+              const d = drift(cls);
+              const dollarAmount = Math.abs(d / 100) * totalBalance;
+              return (
+                <div key={cls} className={`flex items-center gap-3 p-3 rounded-lg border ${d > 0 ? "bg-red-500/5 border-red-500/20" : "bg-blue-500/5 border-blue-500/20"}`}>
+                  <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: CLASS_COLORS[cls] }} />
+                  <p className="text-sm flex-1">
+                    <span className={d > 0 ? "text-red-400 font-semibold" : "text-blue-400 font-semibold"}>{d > 0 ? "Reduce" : "Increase"}</span>
+                    {" "}<strong>{cls}</strong> by ~{fmt(dollarAmount)} ({Math.abs(d).toFixed(1)}%)
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Tab = "projection" | "accounts" | "contributions" | "rebalancing";
 
 export default function Retirement() {
   const [tab, setTab] = useState<Tab>("projection");
@@ -239,6 +416,7 @@ export default function Retirement() {
     { id: "projection", label: "Projection" },
     { id: "accounts",   label: `Accounts${accounts.length > 0 ? ` (${accounts.length})` : ""}` },
     { id: "contributions", label: `Contributions ${year}` },
+    { id: "rebalancing", label: "Rebalancing" },
   ];
 
   return (
@@ -614,7 +792,7 @@ export default function Retirement() {
             </div>
           )}
 
-          {/* Contribution log modal (reused) */}
+      {/* Contribution log modal (reused) */}
           {showLogContrib && (
             <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
               <div className="bg-card border border-border rounded-xl p-6 w-full max-w-sm space-y-4">
@@ -649,6 +827,11 @@ export default function Retirement() {
             </div>
           )}
         </div>
+      )}
+
+      {/* ── REBALANCING TAB ── */}
+      {!loading && tab === "rebalancing" && (
+        <RebalancingPanel accounts={accounts} totalBalance={totalBalance} />
       )}
     </div>
   );

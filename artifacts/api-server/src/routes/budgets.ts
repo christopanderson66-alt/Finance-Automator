@@ -61,9 +61,16 @@ router.get("/budgets/status", async (req, res): Promise<void> => {
       amount: budgetsTable.amount,
       period: budgetsTable.period,
       type: budgetsTable.type,
+      rolloverEnabled: budgetsTable.rolloverEnabled,
     })
     .from(budgetsTable)
     .innerJoin(categoriesTable, eq(budgetsTable.categoryId, categoriesTable.id));
+
+  // Prior month range for rollover calculation
+  const priorMonth = month - 1 <= 0 ? 12 : month - 1;
+  const priorYear = month - 1 <= 0 ? year - 1 : year;
+  const priorStart = `${priorYear}-${String(priorMonth).padStart(2, "0")}-01`;
+  const priorEnd = new Date(priorYear, priorMonth, 0).toISOString().split("T")[0];
 
   const results = await Promise.all(
     budgets.map(async (b) => {
@@ -79,10 +86,29 @@ router.get("/budgets/status", async (req, res): Promise<void> => {
         .from(transactionsTable)
         .where(and(...conditions));
 
+      // Compute rollover from prior month if enabled
+      let rolloverAmount = 0;
+      if (b.rolloverEnabled === "true" && b.period === "monthly") {
+        const priorConds = [
+          eq(transactionsTable.categoryId, b.categoryId),
+          gte(transactionsTable.date, priorStart),
+          lte(transactionsTable.date, priorEnd),
+        ];
+        if (b.type) priorConds.push(eq(transactionsTable.type, b.type));
+        const [priorRow] = await db
+          .select({ total: sql<string>`coalesce(sum(${transactionsTable.amount}), 0)` })
+          .from(transactionsTable)
+          .where(and(...priorConds));
+        const priorSpent = Math.abs(parseFloat(priorRow?.total ?? "0"));
+        const priorAmount = parseFloat(b.amount);
+        rolloverAmount = Math.max(0, priorAmount - priorSpent);
+      }
+
       const spent = Math.abs(parseFloat(row?.total ?? "0"));
       const amount = parseFloat(b.amount);
-      const remaining = Math.max(0, amount - spent);
-      const percentUsed = amount > 0 ? Math.round((spent / amount) * 100) : 0;
+      const effectiveAmount = amount + rolloverAmount;
+      const remaining = Math.max(0, effectiveAmount - spent);
+      const percentUsed = effectiveAmount > 0 ? Math.round((spent / effectiveAmount) * 100) : 0;
 
       return {
         id: b.id,
@@ -95,6 +121,9 @@ router.get("/budgets/status", async (req, res): Promise<void> => {
         remaining,
         percentUsed,
         type: b.type ?? null,
+        rolloverEnabled: b.rolloverEnabled === "true",
+        rolloverAmount,
+        effectiveAmount,
       };
     })
   );
@@ -131,6 +160,17 @@ router.post("/budgets", async (req, res): Promise<void> => {
     startDate: budget.startDate,
     type: budget.type ?? null,
   }));
+});
+
+router.patch("/budgets/:id/rollover", async (req, res): Promise<void> => {
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
+  const { enabled } = req.body as { enabled: boolean };
+  const [updated] = await db
+    .update(budgetsTable)
+    .set({ rolloverEnabled: enabled ? "true" : "false" })
+    .where(eq(budgetsTable.id, id))
+    .returning();
+  res.json({ id: updated.id, rolloverEnabled: updated.rolloverEnabled === "true" });
 });
 
 router.patch("/budgets/:id", async (req, res): Promise<void> => {

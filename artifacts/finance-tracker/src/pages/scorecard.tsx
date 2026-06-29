@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { TrendingUp, TrendingDown, CheckCircle, AlertTriangle, XCircle, DollarSign, Target, Flame, Building2, ChevronLeft, ChevronRight } from "lucide-react";
+import { TrendingUp, TrendingDown, CheckCircle, AlertTriangle, XCircle, DollarSign, Target, Flame, Building2, ChevronLeft, ChevronRight, BarChart2 } from "lucide-react";
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -70,10 +71,15 @@ function StatCard({ label, value, sub, icon: Icon, color = "" }: { label: string
   );
 }
 
+type HistoryRow = { month: string; income: number; expenses: number; netCashFlow: number; savingsRate: number };
+
 export default function Scorecard() {
   const [month, setMonth] = useState(currentMonth());
   const [data, setData] = useState<ScorecardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState<"month" | "trend">("month");
+  const [history, setHistory] = useState<HistoryRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -83,8 +89,20 @@ export default function Scorecard() {
       .catch(() => setLoading(false));
   }, [month]);
 
+  useEffect(() => {
+    if (view !== "trend") return;
+    setHistoryLoading(true);
+    fetch(`${BASE}/api/scorecard/history?months=12`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { setHistory(Array.isArray(d) ? d : []); setHistoryLoading(false); });
+  }, [view]);
+
   const verdict = data ? VERDICT_CONFIG[data.verdict] : null;
   const VerdictIcon = verdict?.icon ?? AlertTriangle;
+
+  const avgSavingsRate = history.length
+    ? history.filter((h) => h.income > 0).reduce((s, h) => s + h.savingsRate, 0) / Math.max(1, history.filter((h) => h.income > 0).length)
+    : 0;
 
   return (
     <div className="p-8 space-y-8 max-w-4xl">
@@ -94,17 +112,109 @@ export default function Scorecard() {
           <h1 className="text-2xl font-bold tracking-tight">Monthly Scorecard</h1>
           <p className="text-muted-foreground text-sm mt-1">Your closed-loop monthly financial check-in</p>
         </div>
-        {/* Month Navigator */}
-        <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-3 py-2">
-          <button onClick={() => setMonth(prevMonth(month))} className="p-1 rounded hover:bg-muted transition-colors">
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="text-sm font-medium min-w-[140px] text-center">{monthLabel(month)}</span>
-          <button onClick={() => setMonth(nextMonth(month))} disabled={isCurrentMonth(month)} className="p-1 rounded hover:bg-muted transition-colors disabled:opacity-30">
-            <ChevronRight className="w-4 h-4" />
-          </button>
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* View toggle */}
+          <div className="flex gap-1 bg-muted/30 rounded-xl p-1 border border-border">
+            <button onClick={() => setView("month")} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${view === "month" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}>This Month</button>
+            <button onClick={() => setView("trend")} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${view === "trend" ? "bg-card shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}><BarChart2 className="w-3 h-3" />12-Month Trend</button>
+          </div>
+          {/* Month Navigator — only in month view */}
+          {view === "month" && (
+            <div className="flex items-center gap-2 bg-card border border-border rounded-xl px-3 py-2">
+              <button onClick={() => setMonth(prevMonth(month))} className="p-1 rounded hover:bg-muted transition-colors">
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-sm font-medium min-w-[140px] text-center">{monthLabel(month)}</span>
+              <button onClick={() => setMonth(nextMonth(month))} disabled={isCurrentMonth(month)} className="p-1 rounded hover:bg-muted transition-colors disabled:opacity-30">
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* ---- 12-Month Trend View ---- */}
+      {view === "trend" && (
+        <div className="space-y-6">
+          {historyLoading && <div className="h-64 bg-card border border-border rounded-xl animate-pulse" />}
+          {!historyLoading && history.length > 0 && (
+            <>
+              {/* Summary stats */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-card border border-border rounded-xl p-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider">Avg Monthly Income</p>
+                  <p className="text-xl font-bold text-green-500 mt-1">{fmt(history.reduce((s, h) => s + h.income, 0) / history.length)}</p>
+                </div>
+                <div className="bg-card border border-border rounded-xl p-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider">Avg Monthly Expenses</p>
+                  <p className="text-xl font-bold text-red-400 mt-1">{fmt(history.reduce((s, h) => s + h.expenses, 0) / history.length)}</p>
+                </div>
+                <div className="bg-card border border-border rounded-xl p-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider">Avg Savings Rate</p>
+                  <p className={`text-xl font-bold mt-1 ${avgSavingsRate >= 20 ? "text-green-500" : avgSavingsRate >= 10 ? "text-yellow-400" : "text-red-400"}`}>{avgSavingsRate.toFixed(1)}%</p>
+                </div>
+                <div className="bg-card border border-border rounded-xl p-4">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Saved (12 mo)</p>
+                  <p className="text-xl font-bold text-indigo-400 mt-1">{fmt(history.reduce((s, h) => s + Math.max(0, h.netCashFlow), 0))}</p>
+                </div>
+              </div>
+
+              {/* Income vs Expenses bars */}
+              <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+                <p className="text-sm font-semibold">Income vs Expenses (12 months)</p>
+                <ResponsiveContainer width="100%" height={220}>
+                  <ComposedChart data={history} margin={{ top: 5, right: 5, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                    <XAxis dataKey="month" tickFormatter={(v) => { const [y, m] = v.split("-"); return new Date(parseInt(y), parseInt(m) - 1).toLocaleDateString("en-US", { month: "short" }); }} tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} tickFormatter={(v) => `$${Math.round(v / 1000)}k`} width={40} />
+                    <Tooltip formatter={(v: number, n: string) => [fmt(v), n === "income" ? "Income" : n === "expenses" ? "Expenses" : "Net"]} contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 11 }} />
+                    <Bar dataKey="income" name="income" fill="#22c55e" opacity={0.7} radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="expenses" name="expenses" fill="#ef4444" opacity={0.7} radius={[3, 3, 0, 0]} />
+                    <Line type="monotone" dataKey="netCashFlow" name="net" stroke="#818cf8" strokeWidth={2} dot={false} />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+
+              {/* Savings rate trend */}
+              <div className="bg-card border border-border rounded-xl p-6 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold">Monthly Savings Rate</p>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-0.5 bg-green-500 inline-block rounded" />≥ 20% (great)</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-0.5 bg-yellow-400 inline-block rounded" />10–20%</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-0.5 bg-red-400 inline-block rounded" />&lt; 10%</span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {history.map((h) => {
+                    const color = h.savingsRate >= 20 ? "#22c55e" : h.savingsRate >= 10 ? "#facc15" : "#f87171";
+                    const label = new Date(parseInt(h.month.split("-")[0]), parseInt(h.month.split("-")[1]) - 1).toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+                    return (
+                      <div key={h.month} className="flex items-center gap-3">
+                        <span className="text-xs text-muted-foreground w-10 flex-shrink-0 text-right">{label}</span>
+                        <div className="flex-1 h-5 bg-muted/40 rounded-full overflow-hidden relative">
+                          <div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, Math.max(0, h.savingsRate))}%`, backgroundColor: color }} />
+                          {h.income === 0 && <span className="absolute inset-0 flex items-center pl-2 text-xs text-muted-foreground/50">No income data</span>}
+                        </div>
+                        <span className="text-xs font-medium w-12 flex-shrink-0" style={{ color }}>{h.savingsRate.toFixed(1)}%</span>
+                        <span className="text-xs text-muted-foreground w-24 flex-shrink-0 hidden sm:block">{fmt(h.netCashFlow)} net</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
+          {!historyLoading && history.length === 0 && (
+            <div className="bg-card border border-border rounded-xl p-10 text-center space-y-2">
+              <BarChart2 className="w-10 h-10 mx-auto text-muted-foreground/30" />
+              <p className="font-medium">No history yet</p>
+              <p className="text-sm text-muted-foreground">Connect bank accounts and sync transactions to see 12-month trends.</p>
+            </div>
+          )}
+        </div>
+      )}
 
       {loading && (
         <div className="space-y-4">

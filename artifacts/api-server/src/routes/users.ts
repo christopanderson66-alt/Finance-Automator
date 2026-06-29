@@ -64,7 +64,7 @@ router.post("/users/invite", requireAdmin, async (req, res): Promise<void> => {
 });
 
 router.patch("/users/:id/password", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const { password } = req.body as { password: string };
 
   if (!password || password.length < 8) {
@@ -84,7 +84,7 @@ router.patch("/users/:id/password", requireAdmin, async (req, res): Promise<void
 });
 
 router.delete("/users/:id", requireAdmin, async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id);
   const callerId = (req.session as { userId?: number }).userId;
 
   if (id === callerId) {

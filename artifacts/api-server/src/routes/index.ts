@@ -26,6 +26,9 @@ import taxesRouter from "./taxes";
 import assetsRouter from "./assets";
 import retirementAccountsRouter from "./retirement-accounts";
 import scorecardRouter from "./scorecard";
+import emergencyFundRouter from "./emergency-fund";
+import insuranceRouter from "./insurance";
+import documentsRouter from "./documents";
 import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -66,5 +69,8 @@ router.use(taxesRouter);
 router.use(assetsRouter);
 router.use(retirementAccountsRouter);
 router.use(scorecardRouter);
+router.use(emergencyFundRouter);
+router.use(insuranceRouter);
+router.use(documentsRouter);
 
 export default router;

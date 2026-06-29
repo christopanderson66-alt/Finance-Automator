@@ -32,6 +32,7 @@ const ROUTINE_TYPES = [
   { value: "uncategorized_review", label: "Uncategorized Review", icon: Zap, description: "Remind to classify uncategorized transactions" },
   { value: "weekly_summary", label: "Weekly Summary", icon: BarChart2, description: "Send weekly income/expense summary" },
   { value: "monthly_report", label: "Monthly Report", icon: CalendarClock, description: "Send monthly financial report" },
+  { value: "monthly_digest", label: "Monthly Digest (Full)", icon: CalendarClock, description: "Comprehensive prior-month summary: income, expenses, savings rate, top categories, uncategorized count" },
   { value: "subscription_review", label: "Subscription Review", icon: RefreshCw, description: "Review active recurring subscriptions" },
 ];
 

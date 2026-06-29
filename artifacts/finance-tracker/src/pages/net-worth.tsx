@@ -192,13 +192,27 @@ export default function NetWorth() {
           <h1 className="text-2xl font-bold tracking-tight">Net Worth</h1>
           <p className="text-muted-foreground text-sm mt-1">Track your assets and liabilities across all entities</p>
         </div>
-        <button
-          onClick={() => { setShowNew((v) => !v); setEditId(null); }}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity flex-shrink-0"
-        >
-          {showNew ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-          {showNew ? "Cancel" : "Add Entry"}
-        </button>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <button
+            onClick={async () => {
+              if (!confirm("Import today's Plaid account balances + retirement accounts as new net worth entries?")) return;
+              const r = await fetch(`${BASE}/api/net-worth/auto-snapshot`, { method: "POST", credentials: "include" });
+              const d = await r.json();
+              alert(`Snapshot created: ${d.created} entries added for today.`);
+              load();
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm hover:bg-muted transition-colors"
+          >
+            Auto Snapshot
+          </button>
+          <button
+            onClick={() => { setShowNew((v) => !v); setEditId(null); }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-opacity"
+          >
+            {showNew ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+            {showNew ? "Cancel" : "Add Entry"}
+          </button>
+        </div>
       </div>
 
       {/* Summary Cards */}

@@ -120,6 +120,60 @@ async function executeRoutine(routine: Routine): Promise<string> {
       return "Summary sent";
     }
 
+    case "monthly_digest": {
+      // Comprehensive prior-month digest
+      const now = new Date();
+      const priorMonth = now.getMonth() === 0 ? 12 : now.getMonth();
+      const priorYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
+      const pStart = `${priorYear}-${String(priorMonth).padStart(2, "0")}-01`;
+      const pEnd = new Date(priorYear, priorMonth, 0).toISOString().split("T")[0];
+      const monthLabel = new Date(priorYear, priorMonth - 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+      const [incRow] = await db.select({ total: sql<string>`coalesce(sum(${transactionsTable.amount}), 0)` })
+        .from(transactionsTable).where(and(gte(transactionsTable.date, pStart), lte(transactionsTable.date, pEnd), sql`${transactionsTable.amount} < 0`));
+      const [expRow] = await db.select({ total: sql<string>`coalesce(sum(${transactionsTable.amount}), 0)` })
+        .from(transactionsTable).where(and(gte(transactionsTable.date, pStart), lte(transactionsTable.date, pEnd), sql`${transactionsTable.amount} > 0`));
+      const [uncatRow] = await db.select({ count: sql<number>`count(*)::int` })
+        .from(transactionsTable).where(and(gte(transactionsTable.date, pStart), lte(transactionsTable.date, pEnd), isNull(transactionsTable.categoryId)));
+
+      const income = Math.abs(parseFloat(incRow?.total ?? "0"));
+      const expenses = parseFloat(expRow?.total ?? "0");
+      const net = income - expenses;
+      const savingsRate = income > 0 ? ((net / income) * 100).toFixed(1) : "N/A";
+      const uncatCount = uncatRow?.count ?? 0;
+
+      // Top 3 expense categories
+      const topCats = await db
+        .select({
+          name: categoriesTable.name,
+          total: sql<string>`sum(${transactionsTable.amount})`,
+        })
+        .from(transactionsTable)
+        .leftJoin(categoriesTable, eq(transactionsTable.categoryId, categoriesTable.id))
+        .where(and(gte(transactionsTable.date, pStart), lte(transactionsTable.date, pEnd), sql`${transactionsTable.amount} > 0`))
+        .groupBy(categoriesTable.name)
+        .orderBy(sql`sum(${transactionsTable.amount}) desc`)
+        .limit(3);
+
+      const catLines = topCats.map((c) => `  • ${c.name ?? "Uncategorized"}: $${parseFloat(c.total).toFixed(0)}`).join("\n");
+
+      const lines = [
+        `📆 *Monthly Digest — ${monthLabel}*`,
+        ``,
+        `💰 Income: *$${income.toFixed(0)}*`,
+        `💸 Expenses: *$${expenses.toFixed(0)}*`,
+        `${net >= 0 ? "✅" : "⚠️"} Net: *${net >= 0 ? "+" : ""}$${net.toFixed(0)}*`,
+        `📈 Savings Rate: *${savingsRate}%*`,
+        ``,
+        `🏆 Top Spending Categories:`,
+        catLines || "  (no data)",
+        uncatCount > 0 ? `\n⚠️ ${uncatCount} uncategorized transaction${uncatCount === 1 ? "" : "s"} need attention.` : "",
+      ].join("\n");
+
+      await sendNotification(lines.trim());
+      return `Monthly digest sent for ${monthLabel}`;
+    }
+
     case "subscription_review": {
       const { subscriptionTrackingTable: subTable } = await import("@workspace/db");
       const subs = await db

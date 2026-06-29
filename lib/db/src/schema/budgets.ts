@@ -10,6 +10,7 @@ export const budgetsTable = pgTable("budgets", {
   period: text("period").notNull().default("monthly"),
   startDate: date("start_date", { mode: "string" }).notNull(),
   type: text("type"),
+  rolloverEnabled: text("rollover_enabled").default("false"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

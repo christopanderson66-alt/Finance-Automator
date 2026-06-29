@@ -466,7 +466,7 @@ export default function Transactions() {
                   }
                 </button>
                 <button
-                  onClick={() => setEditTx(tx)}
+                  onClick={() => setEditTx({ id: tx.id, merchantName: tx.merchantName, amount: tx.amount, date: tx.date, type: tx.type as string, categoryId: tx.categoryId ?? null, note: tx.note ?? null })}
                   className="flex-1 flex items-center gap-3 text-left min-w-0"
                 >
                   <div className="flex-1 min-w-0">

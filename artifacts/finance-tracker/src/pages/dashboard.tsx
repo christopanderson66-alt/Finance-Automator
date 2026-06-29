@@ -101,6 +101,62 @@ type VelocityItem = {
   status: "ok" | "warning" | "over";
 };
 
+type DashSummary = { monthlyIncome: number; monthlyExpenses: number; netCashFlow: number; totalBalance: number; accountCount: number; transactionCount: number };
+function SpouseQuickView({ summary, netWorth, retirement }: { summary: DashSummary | undefined; netWorth: NetWorthSummary | null; retirement: RetirementProjection | null }) {
+  const month = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Financial Overview</h1>
+          <p className="text-muted-foreground text-sm mt-1">{month}</p>
+        </div>
+        <span className="text-xs bg-indigo-500/15 text-indigo-400 px-2.5 py-1 rounded-full">Spouse View</span>
+      </div>
+
+      {/* Big 3 numbers */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {netWorth && (
+          <div className="bg-card border border-border rounded-2xl p-6">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Net Worth</p>
+            <p className={`text-3xl font-bold tabular-nums ${netWorth.netWorth >= 0 ? "text-green-500" : "text-red-400"}`}>{formatCurrency(netWorth.netWorth)}</p>
+            <p className="text-xs text-muted-foreground mt-1">{formatCurrency(netWorth.totalAssets)} assets · {formatCurrency(netWorth.totalLiabilities)} debts</p>
+          </div>
+        )}
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">This Month's Income</p>
+          <p className="text-3xl font-bold tabular-nums text-green-500">{formatCurrency(summary?.monthlyIncome ?? 0)}</p>
+          <p className="text-xs text-muted-foreground mt-1">vs {formatCurrency(summary?.monthlyExpenses ?? 0)} expenses</p>
+        </div>
+        <div className={`bg-card border rounded-2xl p-6 ${(summary?.netCashFlow ?? 0) >= 0 ? "border-green-500/20 bg-green-500/5" : "border-red-500/20 bg-red-500/5"}`}>
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-2">Net This Month</p>
+          <p className={`text-3xl font-bold tabular-nums ${(summary?.netCashFlow ?? 0) >= 0 ? "text-green-500" : "text-red-400"}`}>{formatCurrency(summary?.netCashFlow ?? 0)}</p>
+          <p className="text-xs text-muted-foreground mt-1">{(summary?.netCashFlow ?? 0) >= 0 ? "On track" : "Over spending"}</p>
+        </div>
+      </div>
+
+      {/* Retirement progress */}
+      {retirement && (
+        <div className="bg-card border border-border rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-4">
+            <p className="text-sm font-semibold">Retirement Progress</p>
+            <p className="text-sm font-bold text-orange-400">{retirement.progressPct.toFixed(1)}%</p>
+          </div>
+          <div className="h-3 bg-muted rounded-full overflow-hidden mb-3">
+            <div className="h-full bg-orange-400 rounded-full transition-all" style={{ width: `${Math.min(100, retirement.progressPct)}%` }} />
+          </div>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>FIRE number: {formatCurrency(retirement.fireNumber)}</span>
+            {retirement.fireAge != null && <span>On track to retire at age {retirement.fireAge} ({retirement.yearsToFire}y away)</span>}
+          </div>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground text-center">Switch to admin view for detailed transactions, budgets, and settings.</p>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const [view, setView] = useState<ViewType>("all");
   const month = new Date().toISOString().slice(0, 7);
@@ -116,6 +172,7 @@ export default function Dashboard() {
   const [netWorth, setNetWorth] = useState<NetWorthSummary | null>(null);
   const [retirement, setRetirement] = useState<RetirementProjection | null>(null);
   const [velocity, setVelocity] = useState<VelocityItem[]>([]);
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${BASE}/api/net-worth/summary`, { credentials: "include" })
@@ -129,6 +186,10 @@ export default function Dashboard() {
     fetch(`${BASE}/api/budget-intelligence/velocity`, { credentials: "include" })
       .then((r) => r.ok ? r.json() : [])
       .then((d) => setVelocity(d))
+      .catch(() => {});
+    fetch(`${BASE}/api/users/me`, { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => d?.role && setUserRole(d.role))
       .catch(() => {});
   }, []);
 
@@ -151,6 +212,14 @@ export default function Dashboard() {
   })) ?? [];
 
   const netPositive = (summary?.netCashFlow ?? 0) >= 0;
+
+  if (userRole === "spouse") {
+    return (
+      <div className="p-8">
+        <SpouseQuickView summary={summary as DashSummary | undefined} netWorth={netWorth} retirement={retirement} />
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 space-y-8">

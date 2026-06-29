@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, netWorthEntriesTable, entitiesTable } from "@workspace/db";
+import { db, netWorthEntriesTable, entitiesTable, accountsTable, retirementAccountsTable } from "@workspace/db";
 import { eq, desc, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -107,6 +107,54 @@ router.delete("/net-worth/entries/:id", async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);
   await db.delete(netWorthEntriesTable).where(eq(netWorthEntriesTable.id, id));
   res.json({ ok: true });
+});
+
+// Auto-snapshot: pull Plaid account balances + retirement accounts and create NW entries
+router.post("/net-worth/auto-snapshot", async (req, res): Promise<void> => {
+  const today = new Date().toISOString().slice(0, 10);
+
+  const plaidAccounts = await db.select().from(accountsTable);
+  const retAccounts = await db.select().from(retirementAccountsTable);
+
+  const created: unknown[] = [];
+
+  for (const acct of plaidAccounts) {
+    const balance = parseFloat(String(acct.currentBalance ?? "0"));
+    if (balance === 0) continue;
+    const entryType = balance >= 0 ? "asset" : "liability";
+    const subtype = acct.subtype ?? acct.type ?? "checking";
+    const category = subtype.includes("credit") || subtype.includes("loan") ? "credit_card" :
+      subtype.includes("investment") || subtype.includes("brokerage") ? "investment" :
+      subtype.includes("savings") ? "savings" : "checking";
+
+    const [entry] = await db.insert(netWorthEntriesTable).values({
+      entryDate: today,
+      entryType,
+      category,
+      name: acct.name ?? "Bank Account",
+      value: String(Math.abs(balance)),
+      entityId: null,
+      notes: `Auto-snapshot from Plaid`,
+    }).returning();
+    created.push({ ...entry, value: parseFloat(entry.value) });
+  }
+
+  for (const acct of retAccounts) {
+    const balance = parseFloat(acct.currentBalance);
+    if (balance === 0) continue;
+    const [entry] = await db.insert(netWorthEntriesTable).values({
+      entryDate: today,
+      entryType: "asset",
+      category: "retirement_account",
+      name: acct.accountName,
+      value: String(balance),
+      entityId: null,
+      notes: `Auto-snapshot — ${acct.accountType}`,
+    }).returning();
+    created.push({ ...entry, value: parseFloat(entry.value) });
+  }
+
+  res.status(201).json({ created: created.length, entries: created });
 });
 
 export default router;

@@ -21,6 +21,12 @@ import Mileage from "@/pages/mileage";
 import Taxes from "@/pages/taxes";
 import Assets from "@/pages/assets";
 import Scorecard from "@/pages/scorecard";
+import CashFlow from "@/pages/cash-flow";
+import DebtFreedom from "@/pages/debt-freedom";
+import Insurance from "@/pages/insurance";
+import Documents from "@/pages/documents";
+import Checklists from "@/pages/checklists";
+import BillCalendar from "@/pages/bill-calendar";
 import Login from "@/pages/login";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
@@ -43,6 +49,12 @@ import {
   Car,
   Receipt,
   ClipboardCheck,
+  Waves,
+  CreditCard,
+  Shield,
+  FolderOpen,
+  ListChecks,
+  CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -67,15 +79,26 @@ const NAV_SECTIONS = [
       { href: "/reports", label: "Reports", icon: PieChart, roles: ["admin", "spouse"] },
       { href: "/subscriptions", label: "Subscriptions", icon: RefreshCw, roles: ["admin", "spouse"] },
       { href: "/loans", label: "Loans", icon: Building2, roles: ["admin", "spouse"] },
+      { href: "/bill-calendar", label: "Bill Calendar", icon: CalendarDays, roles: ["admin", "spouse"] },
     ],
   },
   {
     label: "Planning",
     items: [
       { href: "/scorecard", label: "Monthly Scorecard", icon: ClipboardCheck, roles: ["admin", "spouse"] },
+      { href: "/cash-flow", label: "Cash Flow", icon: Waves, roles: ["admin", "spouse"] },
       { href: "/net-worth", label: "Net Worth", icon: LineChart, roles: ["admin", "spouse"] },
       { href: "/retirement", label: "Retirement & FIRE", icon: Flame, roles: ["admin", "spouse"] },
       { href: "/goals", label: "Savings Goals", icon: Target, roles: ["admin", "spouse"] },
+      { href: "/debt-freedom", label: "Debt Freedom", icon: CreditCard, roles: ["admin", "spouse"] },
+      { href: "/checklists", label: "Checklists", icon: ListChecks, roles: ["admin", "spouse"] },
+    ],
+  },
+  {
+    label: "Household",
+    items: [
+      { href: "/insurance", label: "Insurance", icon: Shield, roles: ["admin", "spouse"] },
+      { href: "/documents", label: "Document Vault", icon: FolderOpen, roles: ["admin", "spouse"] },
     ],
   },
   {
@@ -229,6 +252,12 @@ function Router() {
       <Route path="/taxes" component={Taxes} />
       <Route path="/assets" component={Assets} />
       <Route path="/scorecard" component={Scorecard} />
+      <Route path="/cash-flow" component={CashFlow} />
+      <Route path="/debt-freedom" component={DebtFreedom} />
+      <Route path="/insurance" component={Insurance} />
+      <Route path="/documents" component={Documents} />
+      <Route path="/checklists" component={Checklists} />
+      <Route path="/bill-calendar" component={BillCalendar} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

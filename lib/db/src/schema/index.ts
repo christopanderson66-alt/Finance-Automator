@@ -18,3 +18,5 @@ export * from "./taxes";
 export * from "./assets";
 export * from "./credit";
 export * from "./retirement-accounts";
+export * from "./insurance";
+export * from "./documents";

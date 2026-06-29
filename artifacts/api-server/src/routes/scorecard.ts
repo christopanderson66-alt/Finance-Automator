@@ -187,4 +187,52 @@ router.get("/scorecard", async (req, res): Promise<void> => {
   });
 });
 
+// 12-month savings rate history
+router.get("/scorecard/history", async (req, res): Promise<void> => {
+  const months = Math.min(24, parseInt(String(req.query.months ?? "12")));
+  const results: Array<{ month: string; income: number; expenses: number; netCashFlow: number; savingsRate: number }> = [];
+
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - i);
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const monthStart = `${y}-${String(m).padStart(2, "0")}-01`;
+    const lastDay = new Date(y, m, 0).getDate();
+    const monthEnd = `${y}-${String(m).padStart(2, "0")}-${lastDay}`;
+
+    const rows = await db
+      .select({ amount: sql<string>`sum(${transactionsTable.amount})` })
+      .from(transactionsTable)
+      .where(and(gte(transactionsTable.date, monthStart), lte(transactionsTable.date, monthEnd)));
+
+    let income = 0;
+    let expenses = 0;
+    // Re-query split
+    const split = await db
+      .select({
+        income: sql<string>`sum(case when ${transactionsTable.amount} < 0 then abs(${transactionsTable.amount}) else 0 end)`,
+        expenses: sql<string>`sum(case when ${transactionsTable.amount} > 0 then ${transactionsTable.amount} else 0 end)`,
+      })
+      .from(transactionsTable)
+      .where(and(gte(transactionsTable.date, monthStart), lte(transactionsTable.date, monthEnd)));
+
+    income = parseFloat(split[0]?.income ?? "0");
+    expenses = parseFloat(split[0]?.expenses ?? "0");
+    const netCashFlow = income - expenses;
+    const savingsRate = income > 0 ? (netCashFlow / income) * 100 : 0;
+
+    results.push({
+      month: `${y}-${String(m).padStart(2, "0")}`,
+      income: Math.round(income * 100) / 100,
+      expenses: Math.round(expenses * 100) / 100,
+      netCashFlow: Math.round(netCashFlow * 100) / 100,
+      savingsRate: Math.round(savingsRate * 10) / 10,
+    });
+  }
+
+  res.json(results);
+});
+
 export default router;
