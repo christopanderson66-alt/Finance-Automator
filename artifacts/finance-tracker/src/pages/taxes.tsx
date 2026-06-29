@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   Receipt, AlertTriangle, CheckCircle, TrendingDown, TrendingUp, DollarSign,
   Plus, Trash2, Building2, ChevronDown, ChevronRight, X, Pencil, Info,
+  Clock, Shield, Lightbulb, Zap, Star, ExternalLink, PiggyBank,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
@@ -373,7 +374,7 @@ function AddPaymentModal({ year, defaultQ, defaultJ, onSave, onClose }: {
 }
 
 // ---- Main Page ----
-type Tab = "overview" | "profile" | "entities" | "deductions" | "payments";
+type Tab = "overview" | "profile" | "entities" | "deductions" | "payments" | "taxfund";
 
 export default function Taxes() {
   const [year, setYear] = useState(CY);
@@ -392,6 +393,8 @@ export default function Taxes() {
   const [adjForm, setAdjForm] = useState({ itemType: "deduction", category: "Other Deduction", description: "", amount: "", entityId: "", appliesTo: "both" });
   const [bracketPos, setBracketPos] = useState<Record<string, unknown> | null>(null);
   const [sepIraData, setSepIraData] = useState<Record<string, unknown> | null>(null);
+  const [strategies, setStrategies] = useState<Record<string, unknown> | null>(null);
+  const [strategiesLoading, setStrategiesLoading] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -419,13 +422,21 @@ export default function Taxes() {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (profile) loadEstimate(); }, [profile, loadEstimate]);
+  const loadStrategies = useCallback(() => {
+    setStrategiesLoading(true);
+    fetch(`${BASE}/api/taxes/strategies?year=${year}`, { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => { setStrategies(d); setStrategiesLoading(false); });
+  }, [year]);
+
   useEffect(() => {
     if (!profile) return;
     Promise.all([
       fetch(`${BASE}/api/taxes/bracket-position?year=${year}`, { credentials: "include" }).then((r) => r.json()),
       fetch(`${BASE}/api/taxes/sep-ira-max?year=${year}`, { credentials: "include" }).then((r) => r.json()),
     ]).then(([bp, sep]) => { setBracketPos(bp); setSepIraData(sep); });
-  }, [profile, year]);
+    loadStrategies();
+  }, [profile, year, loadStrategies]);
 
   const saveProfile = async (data: TaxProfile) => {
     setSaving(true);
@@ -472,6 +483,7 @@ export default function Taxes() {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
+    { id: "taxfund", label: "🛡 Tax Fund & Strategies" },
     { id: "profile", label: "Tax Profile" },
     { id: "entities", label: "Entities" },
     { id: "deductions", label: "Deductions" },
@@ -836,6 +848,11 @@ export default function Taxes() {
             </div>
           )}
 
+          {/* ---- TAX FUND TAB ---- */}
+          {tab === "taxfund" && (
+            <TaxFundTab estimate={estimate} payments={payments} strategies={strategies} strategiesLoading={strategiesLoading} year={year} />
+          )}
+
           {/* ---- PAYMENTS TAB ---- */}
           {tab === "payments" && estimate && (
             <div className="space-y-6">
@@ -879,6 +896,423 @@ export default function Taxes() {
           onClose={() => setPaymentModal(null)}
         />
       )}
+    </div>
+  );
+}
+
+// ---- Tax Fund Tab ----
+type StrategyData = {
+  id: string; title: string; category: string; priority: string;
+  potentialSavings: number | null; complexity: string;
+  summary: string; details: string[]; implications: string[]; actionSteps: string[];
+};
+
+const PRIORITY_CONFIG: Record<string, { label: string; color: string; icon: React.ReactNode }> = {
+  high: { label: "High Impact", color: "text-red-400 bg-red-500/10 border-red-500/30", icon: <Zap className="w-3 h-3" /> },
+  medium: { label: "Medium Impact", color: "text-amber-400 bg-amber-500/10 border-amber-500/30", icon: <Star className="w-3 h-3" /> },
+  low: { label: "Lower Priority", color: "text-blue-400 bg-blue-500/10 border-blue-500/30", icon: <Lightbulb className="w-3 h-3" /> },
+};
+
+const CATEGORY_ICON: Record<string, React.ReactNode> = {
+  structure: <Building2 className="w-4 h-4" />,
+  retirement: <PiggyBank className="w-4 h-4" />,
+  deduction: <TrendingDown className="w-4 h-4" />,
+  investment: <TrendingUp className="w-4 h-4" />,
+};
+
+const COMPLEXITY_CONFIG: Record<string, { label: string; color: string }> = {
+  low: { label: "Easy to implement", color: "text-green-500" },
+  medium: { label: "Moderate effort", color: "text-amber-400" },
+  high: { label: "Complex — accountant required", color: "text-red-400" },
+};
+
+function StrategyCard({ s }: { s: StrategyData }) {
+  const [open, setOpen] = useState(false);
+  const [detailTab, setDetailTab] = useState<"details" | "implications" | "steps">("details");
+  const pc = PRIORITY_CONFIG[s.priority] ?? PRIORITY_CONFIG.medium;
+  const cc = COMPLEXITY_CONFIG[s.complexity] ?? COMPLEXITY_CONFIG.medium;
+
+  return (
+    <div className={`bg-card border rounded-xl overflow-hidden transition-all ${open ? "border-primary/40" : "border-border"}`}>
+      <button onClick={() => setOpen((v) => !v)} className="w-full text-left p-5 hover:bg-muted/20 transition-colors">
+        <div className="flex items-start gap-3">
+          <div className="mt-0.5 text-muted-foreground">{CATEGORY_ICON[s.category] ?? <Receipt className="w-4 h-4" />}</div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap mb-1.5">
+              <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${pc.color}`}>
+                {pc.icon}{pc.label}
+              </span>
+              <span className={`text-xs ${cc.color}`}>{cc.label}</span>
+            </div>
+            <p className="font-semibold text-sm leading-snug">{s.title}</p>
+            <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed line-clamp-2">{s.summary}</p>
+          </div>
+          <div className="text-right flex-shrink-0 ml-2">
+            {s.potentialSavings != null ? (
+              <>
+                <p className="text-xs text-muted-foreground">Est. savings</p>
+                <p className="text-lg font-bold text-green-500 tabular-nums">{fmt(s.potentialSavings)}/yr</p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground italic">Long-term<br />benefit</p>
+            )}
+          </div>
+          {open ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" /> : <ChevronRight className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" />}
+        </div>
+      </button>
+
+      {open && (
+        <div className="border-t border-border">
+          {/* Full summary */}
+          <div className="px-5 py-4 bg-muted/10">
+            <p className="text-sm leading-relaxed text-muted-foreground">{s.summary}</p>
+          </div>
+          {/* Detail tabs */}
+          <div className="px-5 pt-3 flex gap-1">
+            {(["details", "implications", "steps"] as const).map((dt) => (
+              <button key={dt} onClick={() => setDetailTab(dt)}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${detailTab === dt ? "bg-background text-foreground shadow-sm border border-border" : "text-muted-foreground hover:text-foreground"}`}>
+                {dt === "details" ? "📊 Numbers" : dt === "implications" ? "⚠️ Implications" : "✅ Action Steps"}
+              </button>
+            ))}
+          </div>
+          <div className="px-5 pb-5 pt-3 space-y-1.5">
+            {detailTab === "details" && s.details.map((d, i) => (
+              <div key={i} className="flex gap-2 text-sm">
+                <span className="text-muted-foreground flex-shrink-0 mt-0.5">→</span>
+                <span>{d}</span>
+              </div>
+            ))}
+            {detailTab === "implications" && s.implications.map((imp, i) => (
+              <div key={i} className="flex gap-2 text-sm">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
+                <span className="text-muted-foreground">{imp}</span>
+              </div>
+            ))}
+            {detailTab === "steps" && s.actionSteps.map((step, i) => (
+              <div key={i} className="flex gap-2.5 text-sm">
+                <span className="w-5 h-5 rounded-full bg-primary/15 text-primary text-xs font-bold flex items-center justify-center flex-shrink-0 mt-0.5">{i + 1}</span>
+                <span>{step}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function daysUntil(dateStr: string): number {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const target = new Date(y, m - 1, d);
+  return Math.ceil((target.getTime() - today.getTime()) / 86400000);
+}
+
+function CountdownCard({ label, dateStr, amountOwed, amountPaid, isCurrent }: {
+  label: string; dateStr: string; amountOwed: number; amountPaid: number; isCurrent: boolean;
+}) {
+  const days = daysUntil(dateStr);
+  const isPast = days < 0;
+  const isUrgent = !isPast && days <= 14;
+  const isWarning = !isPast && days <= 45;
+  const balance = Math.max(0, amountOwed - amountPaid);
+  const paid = amountPaid >= amountOwed && amountOwed > 0;
+
+  let borderClass = "border-border";
+  let daysColor = "text-muted-foreground";
+  if (paid) { borderClass = "border-green-500/40 bg-green-500/5"; daysColor = "text-green-500"; }
+  else if (isPast && balance > 0) { borderClass = "border-red-500/40 bg-red-500/5"; daysColor = "text-red-400"; }
+  else if (isUrgent) { borderClass = "border-red-500/30 bg-red-500/5"; daysColor = "text-red-400"; }
+  else if (isWarning) { borderClass = "border-amber-500/30 bg-amber-500/5"; daysColor = "text-amber-400"; }
+  else if (isCurrent) { borderClass = "border-primary/40 bg-primary/5"; daysColor = "text-primary"; }
+
+  return (
+    <div className={`rounded-xl border p-4 space-y-2 flex-shrink-0 w-52 ${borderClass}`}>
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</span>
+        {isCurrent && !paid && <span className="text-xs bg-primary/15 text-primary px-1.5 py-0.5 rounded-full font-medium">Current</span>}
+        {paid && <CheckCircle className="w-4 h-4 text-green-500" />}
+      </div>
+      <div className={`text-2xl font-bold tabular-nums ${daysColor}`}>
+        {paid ? "✓ Paid" : isPast ? `${Math.abs(days)}d overdue` : `${days}d`}
+      </div>
+      {!paid && <p className="text-xs text-muted-foreground">Due {dateStr}</p>}
+      <div className="border-t border-border pt-2 space-y-1">
+        <div className="flex justify-between text-xs">
+          <span className="text-muted-foreground">Owed</span>
+          <span className="font-medium">{fmt(amountOwed)}</span>
+        </div>
+        {amountPaid > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-muted-foreground">Paid</span>
+            <span className="text-green-500 font-medium">{fmt(amountPaid)}</span>
+          </div>
+        )}
+        {balance > 0 && (
+          <div className="flex justify-between text-xs font-semibold">
+            <span>Balance</span>
+            <span className={isUrgent || isPast ? "text-red-400" : "text-amber-400"}>{fmt(balance)}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TaxFundTab({ estimate, payments, strategies, strategiesLoading, year }: {
+  estimate: TaxEstimate | null;
+  payments: QuarterlyPayment[];
+  strategies: Record<string, unknown> | null;
+  strategiesLoading: boolean;
+  year: number;
+}) {
+  const [reserve, setReserve] = useState(() => {
+    const v = localStorage.getItem(`tax_reserve_${year}`);
+    return v ? parseFloat(v) : 0;
+  });
+  const [editingReserve, setEditingReserve] = useState(false);
+  const [reserveDraft, setReserveDraft] = useState("0");
+
+  const saveReserve = () => {
+    const v = parseFloat(reserveDraft) || 0;
+    setReserve(v);
+    localStorage.setItem(`tax_reserve_${year}`, String(v));
+    setEditingReserve(false);
+  };
+
+  const startEditReserve = () => { setReserveDraft(String(reserve)); setEditingReserve(true); };
+
+  const today = new Date().toISOString().slice(0, 10);
+  const totalPaid = payments.reduce((s, p) => s + parseFloat(p.amountPaid), 0);
+  const totalOwed = estimate?.totalTaxDue ?? 0;
+  const totalBalance = Math.max(0, totalOwed - totalPaid);
+  const reservePct = totalBalance > 0 ? Math.min(100, (reserve / totalBalance) * 100) : 100;
+  const shortfall = Math.max(0, totalBalance - reserve);
+
+  // Find next upcoming due date
+  const nextDue = estimate ? Object.entries(estimate.quarterlyOwed)
+    .map(([q, info]) => ({ q: parseInt(q), ...info }))
+    .filter((d) => d.dueDate >= today)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0] : null;
+
+  const annualFilingDate = `${year + 1}-04-15`;
+  const daysToAnnual = daysUntil(annualFilingDate);
+
+  const strategyList = (strategies?.strategies ?? []) as StrategyData[];
+  const totalPotentialSavings = (strategies?.totalPotentialSavings as number) ?? 0;
+
+  return (
+    <div className="space-y-8">
+      {/* ---- Due Date Countdown ---- */}
+      <SectionCard title="Tax Due Date Countdown" icon={<Clock className="w-4 h-4 text-muted-foreground" />}>
+        <div className="overflow-x-auto pb-2">
+          <div className="flex gap-3" style={{ minWidth: "max-content" }}>
+            {estimate ? [1, 2, 3, 4].map((q) => {
+              const info = estimate.quarterlyOwed[q];
+              const fedPaid = estimate.paymentsByQuarter[`federal_${q}`] ?? 0;
+              const statePaid = estimate.paymentsByQuarter[`state_${q}`] ?? 0;
+              return (
+                <CountdownCard
+                  key={q}
+                  label={`Q${q} Estimated`}
+                  dateStr={info.dueDate}
+                  amountOwed={info.federal + info.state}
+                  amountPaid={fedPaid + statePaid}
+                  isCurrent={q === estimate.currentQuarter}
+                />
+              );
+            }) : <p className="text-sm text-muted-foreground">Set up your tax profile to see due dates.</p>}
+            {/* Annual filing */}
+            <div className={`rounded-xl border p-4 space-y-2 flex-shrink-0 w-52 ${daysToAnnual < 30 && daysToAnnual >= 0 ? "border-amber-500/30 bg-amber-500/5" : daysToAnnual < 0 ? "border-green-500/30 bg-green-500/5" : "border-border"}`}>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Annual Filing</span>
+                {daysToAnnual < 0 && <CheckCircle className="w-4 h-4 text-green-500" />}
+              </div>
+              <div className={`text-2xl font-bold tabular-nums ${daysToAnnual < 0 ? "text-green-500" : daysToAnnual < 30 ? "text-amber-400" : "text-muted-foreground"}`}>
+                {daysToAnnual < 0 ? "Filed" : `${daysToAnnual}d`}
+              </div>
+              <p className="text-xs text-muted-foreground">Due {annualFilingDate}</p>
+              <div className="border-t border-border pt-2">
+                <p className="text-xs text-muted-foreground">Form 1040 + all schedules</p>
+                <p className="text-xs text-muted-foreground">Oct 15 with extension</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        {nextDue && (
+          <div className={`mt-4 rounded-xl p-3 flex items-center gap-3 ${daysUntil(nextDue.dueDate) <= 14 ? "bg-red-500/10 border border-red-500/20" : daysUntil(nextDue.dueDate) <= 45 ? "bg-amber-500/10 border border-amber-500/20" : "bg-muted/30 border border-border"}`}>
+            <Clock className={`w-4 h-4 flex-shrink-0 ${daysUntil(nextDue.dueDate) <= 14 ? "text-red-400" : daysUntil(nextDue.dueDate) <= 45 ? "text-amber-400" : "text-muted-foreground"}`} />
+            <div>
+              <p className="text-sm font-medium">
+                Next payment: Q{nextDue.q} — {fmt(Math.max(0, (nextDue.federal + nextDue.state) - ((estimate?.paymentsByQuarter[`federal_${nextDue.q}`] ?? 0) + (estimate?.paymentsByQuarter[`state_${nextDue.q}`] ?? 0))))} due in {daysUntil(nextDue.dueDate)} days ({nextDue.dueDate})
+              </p>
+              {daysUntil(nextDue.dueDate) <= 14 && <p className="text-xs text-red-400 mt-0.5">Pay via IRS EFTPS and Michigan Treasury e-Services to avoid underpayment penalties</p>}
+            </div>
+          </div>
+        )}
+      </SectionCard>
+
+      {/* ---- Tax Reserve Tracker ---- */}
+      <SectionCard title="Tax Reserve Tracker" icon={<Shield className="w-4 h-4 text-muted-foreground" />}>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-background rounded-xl p-4 border border-border">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Total Tax Owed</p>
+              <p className="text-xl font-bold text-red-400">{fmt(totalOwed)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Federal + Michigan</p>
+            </div>
+            <div className="bg-background rounded-xl p-4 border border-border">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Already Paid</p>
+              <p className="text-xl font-bold text-green-500">{fmt(totalPaid)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Quarterly payments logged</p>
+            </div>
+            <div className="bg-background rounded-xl p-4 border border-border">
+              <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Still Owed</p>
+              <p className={`text-xl font-bold ${totalBalance > 0 ? "text-amber-400" : "text-green-500"}`}>{fmt(totalBalance)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Remaining balance</p>
+            </div>
+          </div>
+
+          {/* Reserve input */}
+          <div className="rounded-xl border border-border p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium">Amount Set Aside in Your Tax Fund</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Enter the amount sitting in your dedicated tax savings account</p>
+              </div>
+              {!editingReserve ? (
+                <button onClick={startEditReserve} className="flex items-center gap-1.5 text-xs text-primary hover:underline">
+                  <Pencil className="w-3 h-3" />Update
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number" autoFocus value={reserveDraft}
+                    onChange={(e) => setReserveDraft(e.target.value)}
+                    className="w-32 bg-background border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                    onKeyDown={(e) => { if (e.key === "Enter") saveReserve(); if (e.key === "Escape") setEditingReserve(false); }}
+                  />
+                  <button onClick={saveReserve} className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-medium hover:opacity-90">Save</button>
+                  <button onClick={() => setEditingReserve(false)} className="px-2 py-1.5 rounded-lg border border-border text-xs hover:bg-muted">×</button>
+                </div>
+              )}
+            </div>
+
+            {!editingReserve && (
+              <>
+                <div className="flex items-end gap-3">
+                  <p className="text-3xl font-bold tabular-nums">{fmt(reserve)}</p>
+                  <p className={`text-sm font-medium mb-1 ${reservePct >= 100 ? "text-green-500" : reservePct >= 75 ? "text-amber-400" : "text-red-400"}`}>
+                    {reservePct.toFixed(0)}% funded
+                  </p>
+                </div>
+                {/* Progress bar */}
+                <div className="relative h-3 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className={`absolute inset-y-0 left-0 rounded-full transition-all duration-500 ${reservePct >= 100 ? "bg-green-500" : reservePct >= 75 ? "bg-amber-400" : "bg-red-500"}`}
+                    style={{ width: `${Math.min(100, reservePct)}%` }}
+                  />
+                </div>
+                {shortfall > 0 ? (
+                  <div className="flex items-start gap-2 text-sm">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium">You need {fmt(shortfall)} more to fully cover remaining taxes</p>
+                      {nextDue && <p className="text-xs text-muted-foreground mt-0.5">
+                        Next payment of {fmt(Math.max(0, (nextDue.federal + nextDue.state) - ((estimate?.paymentsByQuarter[`federal_${nextDue.q}`] ?? 0) + (estimate?.paymentsByQuarter[`state_${nextDue.q}`] ?? 0))))} is due in {daysUntil(nextDue.dueDate)} days
+                      </p>}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-sm text-green-500">
+                    <CheckCircle className="w-4 h-4" />
+                    <p>Your reserve fully covers your remaining tax balance</p>
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  💡 Rule of thumb: Keep {fmt(Math.max(totalBalance, (estimate?.quarterlyOwed[estimate.currentQuarter]?.federal ?? 0) + (estimate?.quarterlyOwed[estimate.currentQuarter]?.state ?? 0)))} in a separate high-yield savings account (HYSA) earmarked only for taxes.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      </SectionCard>
+
+      {/* ---- Tax Strategy Recommendations ---- */}
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h2 className="font-semibold text-base flex items-center gap-2">
+              <Lightbulb className="w-4 h-4 text-amber-400" />
+              Personalized Tax Strategies
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Computed from your actual income, entities, and tax profile · {year} tax year
+            </p>
+          </div>
+          {totalPotentialSavings > 0 && (
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground">Total est. savings</p>
+              <p className="text-xl font-bold text-green-500">{fmt(totalPotentialSavings)}/yr</p>
+              <p className="text-xs text-muted-foreground">across all strategies</p>
+            </div>
+          )}
+        </div>
+
+        {strategiesLoading && (
+          <div className="bg-card border border-border rounded-xl p-8 text-center text-muted-foreground text-sm">
+            Computing your personalized strategies…
+          </div>
+        )}
+
+        {!strategiesLoading && strategies?.error === "no_profile" && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-sm text-amber-400">
+            Set up your tax profile first to generate personalized strategy recommendations.
+          </div>
+        )}
+
+        {!strategiesLoading && strategies && !strategies.error && strategyList.length === 0 && (
+          <div className="bg-card border border-border rounded-xl p-6 text-center text-sm text-muted-foreground">
+            No strategies generated yet — make sure you have transactions imported and a tax profile configured.
+          </div>
+        )}
+
+        {!strategiesLoading && strategyList.length > 0 && (
+          <>
+            {/* Snapshot stats */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+              {[
+                { label: "Your AGI (est.)", value: fmt(strategies?.agi as number ?? 0), sub: "Adjusted Gross Income" },
+                { label: "SE Income", value: fmt(strategies?.totalSEIncome as number ?? 0), sub: "from entities (YTD)" },
+                { label: "Effective Rate", value: pct(strategies?.effectiveRate as number ?? 0), sub: "combined fed + state" },
+                { label: "Marginal Rate", value: `${strategies?.marginalRate as number ?? 0}%`, sub: "federal bracket" },
+              ].map((s) => (
+                <div key={s.label} className="bg-card border border-border rounded-xl p-3">
+                  <p className="text-xs text-muted-foreground">{s.label}</p>
+                  <p className="text-lg font-bold mt-0.5">{s.value}</p>
+                  <p className="text-xs text-muted-foreground">{s.sub}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Disclaimer */}
+            <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/20 rounded-lg px-3 py-2 mb-4">
+              <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+              <p>These are general strategies based on your financial data. All decisions should be reviewed with your accountant (Canopy portal) before implementation. Savings estimates are illustrative based on your current income levels.</p>
+            </div>
+
+            <div className="space-y-3">
+              {strategyList.map((s) => <StrategyCard key={s.id} s={s} />)}
+            </div>
+
+            <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
+              <ExternalLink className="w-3 h-3" />
+              <span>Reference: IRS Publication 535 (Business Expenses) · Pub 560 (Retirement Plans for Small Businesses) · IRC §280A (Augusta Rule)</span>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
