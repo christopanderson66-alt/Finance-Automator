@@ -12,6 +12,9 @@ import Settings from "@/pages/settings";
 import Import from "@/pages/import";
 import Routines from "@/pages/routines";
 import Subscriptions from "@/pages/subscriptions";
+import Loans from "@/pages/loans";
+import Login from "@/pages/login";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
   LayoutDashboard,
   Wallet,
@@ -23,8 +26,12 @@ import {
   Upload,
   CalendarClock,
   RefreshCw,
+  Building2,
+  LogOut,
+  User,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -37,18 +44,22 @@ const queryClient = new QueryClient({
 
 function Sidebar() {
   const [location] = useLocation();
+  const { user, logout } = useAuth();
 
-  const navItems = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/accounts", label: "Accounts", icon: Wallet },
-    { href: "/transactions", label: "Transactions", icon: ArrowRightLeft },
-    { href: "/budgets", label: "Budgets", icon: Target },
-    { href: "/reports", label: "Reports", icon: PieChart },
-    { href: "/subscriptions", label: "Subscriptions", icon: RefreshCw },
-    { href: "/routines", label: "Routines", icon: CalendarClock },
-    { href: "/import", label: "Import", icon: Upload },
-    { href: "/settings", label: "Settings", icon: SettingsIcon },
+  const allNavItems = [
+    { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "spouse"] },
+    { href: "/accounts", label: "Accounts", icon: Wallet, roles: ["admin", "spouse"] },
+    { href: "/transactions", label: "Transactions", icon: ArrowRightLeft, roles: ["admin", "spouse"] },
+    { href: "/budgets", label: "Budgets", icon: Target, roles: ["admin", "spouse"] },
+    { href: "/reports", label: "Reports", icon: PieChart, roles: ["admin", "spouse"] },
+    { href: "/subscriptions", label: "Subscriptions", icon: RefreshCw, roles: ["admin", "spouse"] },
+    { href: "/loans", label: "Loans", icon: Building2, roles: ["admin", "spouse"] },
+    { href: "/routines", label: "Routines", icon: CalendarClock, roles: ["admin"] },
+    { href: "/import", label: "Import", icon: Upload, roles: ["admin"] },
+    { href: "/settings", label: "Settings", icon: SettingsIcon, roles: ["admin", "spouse"] },
   ];
+
+  const navItems = allNavItems.filter(item => user?.role && item.roles.includes(user.role));
 
   return (
     <div className="w-60 bg-sidebar border-r border-sidebar-border h-screen flex-shrink-0 flex flex-col hidden md:flex text-sidebar-foreground">
@@ -81,8 +92,26 @@ function Sidebar() {
           );
         })}
       </nav>
-      <div className="p-4 border-t border-sidebar-border">
-        <p className="text-xs text-sidebar-foreground/40">Bank data via Plaid · Read-only</p>
+      <div className="p-4 border-t border-sidebar-border space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
+            <User className="w-3.5 h-3.5 text-muted-foreground" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-medium truncate">{user?.displayName}</p>
+            <p className="text-xs text-sidebar-foreground/40 capitalize">{user?.role}</p>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0 text-sidebar-foreground/40 hover:text-sidebar-foreground"
+            onClick={logout}
+            title="Sign out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </Button>
+        </div>
+        <p className="text-xs text-sidebar-foreground/30">Bank data via Plaid · Read-only</p>
       </div>
     </div>
   );
@@ -90,13 +119,15 @@ function Sidebar() {
 
 function MobileNav() {
   const [location] = useLocation();
+  const { user } = useAuth();
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/accounts", label: "Accounts", icon: Wallet },
     { href: "/transactions", label: "Transactions", icon: ArrowRightLeft },
     { href: "/budgets", label: "Budgets", icon: Target },
     { href: "/reports", label: "Reports", icon: PieChart },
-  ];
+  ].filter(() => !!user);
+
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-sidebar border-t border-sidebar-border flex md:hidden z-50">
       {navItems.map((item) => {
@@ -138,9 +169,37 @@ function Router() {
       <Route path="/import" component={Import} />
       <Route path="/subscriptions" component={Subscriptions} />
       <Route path="/routines" component={Routines} />
+      <Route path="/loans" component={Loans} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
+  );
+}
+
+function AppInner() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center dark">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-green-500 flex items-center justify-center">
+            <TrendingUp className="w-4 h-4 text-white" />
+          </div>
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <Login />;
+  }
+
+  return (
+    <Layout>
+      <Router />
+    </Layout>
   );
 }
 
@@ -148,12 +207,12 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Layout>
-            <Router />
-          </Layout>
-        </WouterRouter>
-        <Toaster />
+        <AuthProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <AppInner />
+          </WouterRouter>
+          <Toaster />
+        </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

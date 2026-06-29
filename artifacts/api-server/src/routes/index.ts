@@ -1,5 +1,6 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
 import plaidRouter from "./plaid";
 import accountsRouter from "./accounts";
 import transactionsRouter from "./transactions";
@@ -11,10 +12,23 @@ import importRouter from "./import";
 import routinesRouter from "./routines";
 import subscriptionsRouter from "./subscriptions";
 import integrationsRouter from "./integrations";
+import entitiesRouter from "./entities";
+import loansRouter from "./loans";
+import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
 
+const PUBLIC_PREFIXES = ["/health", "/auth/"];
+
+function authGuard(req: Request, res: Response, next: NextFunction) {
+  if (PUBLIC_PREFIXES.some((p) => req.path.startsWith(p))) return next();
+  return requireAuth(req, res, next);
+}
+
+router.use(authGuard);
+
 router.use(healthRouter);
+router.use(authRouter);
 router.use(plaidRouter);
 router.use(accountsRouter);
 router.use(transactionsRouter);
@@ -26,5 +40,7 @@ router.use(importRouter);
 router.use(routinesRouter);
 router.use(subscriptionsRouter);
 router.use(integrationsRouter);
+router.use(entitiesRouter);
+router.use(loansRouter);
 
 export default router;
