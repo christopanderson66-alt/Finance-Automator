@@ -1,2 +1,6 @@
 - [FinanceTracker workflows](financetracker-workflows.md) — artifact-managed workflows are the canonical ones; don't create manual duplicates
 - [Plaid integration pattern](plaid-integration.md) — isPlaidConfigured guard, sandbox env, read-only access token storage
+- [Zod import in api-server routes](zod-import-api-server.md) — use `"zod"` not `"zod/v4"` in routes bundled by esbuild; v4 subpath can't be resolved by esbuild bundler.
+- [Telegram + routine runner startup](telegram-routine-startup.md) — both initialized in index.ts after app.listen; graceful no-op when tokens absent; polling interval 2000ms.
+- [QB OAuth redirect URI](qb-oauth-redirect.md) — must build from x-forwarded-host/x-forwarded-proto headers; hardcoded localhost fails behind Replit proxy.
+- [New DB tables: routines, subscription_tracking, app_settings](new-tables-2026.md) — app_settings is key-value store for QB tokens + Telegram chat IDs; both QB and Telegram gracefully disabled without credentials.

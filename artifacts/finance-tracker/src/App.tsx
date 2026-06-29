@@ -10,6 +10,8 @@ import Budgets from "@/pages/budgets";
 import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
 import Import from "@/pages/import";
+import Routines from "@/pages/routines";
+import Subscriptions from "@/pages/subscriptions";
 import {
   LayoutDashboard,
   Wallet,
@@ -19,6 +21,8 @@ import {
   Target,
   TrendingUp,
   Upload,
+  CalendarClock,
+  RefreshCw,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +44,8 @@ function Sidebar() {
     { href: "/transactions", label: "Transactions", icon: ArrowRightLeft },
     { href: "/budgets", label: "Budgets", icon: Target },
     { href: "/reports", label: "Reports", icon: PieChart },
+    { href: "/subscriptions", label: "Subscriptions", icon: RefreshCw },
+    { href: "/routines", label: "Routines", icon: CalendarClock },
     { href: "/import", label: "Import", icon: Upload },
     { href: "/settings", label: "Settings", icon: SettingsIcon },
   ];
@@ -54,7 +60,7 @@ function Sidebar() {
           <h1 className="text-base font-bold tracking-tight">FinanceTracker</h1>
         </div>
       </div>
-      <nav className="flex-1 px-3 space-y-0.5">
+      <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = location === item.href;
@@ -130,6 +136,8 @@ function Router() {
       <Route path="/budgets" component={Budgets} />
       <Route path="/reports" component={Reports} />
       <Route path="/import" component={Import} />
+      <Route path="/subscriptions" component={Subscriptions} />
+      <Route path="/routines" component={Routines} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

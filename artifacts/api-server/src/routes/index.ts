@@ -8,6 +8,9 @@ import budgetsRouter from "./budgets";
 import dashboardRouter from "./dashboard";
 import reportsRouter from "./reports";
 import importRouter from "./import";
+import routinesRouter from "./routines";
+import subscriptionsRouter from "./subscriptions";
+import integrationsRouter from "./integrations";
 
 const router: IRouter = Router();
 
@@ -20,5 +23,8 @@ router.use(budgetsRouter);
 router.use(dashboardRouter);
 router.use(reportsRouter);
 router.use(importRouter);
+router.use(routinesRouter);
+router.use(subscriptionsRouter);
+router.use(integrationsRouter);
 
 export default router;

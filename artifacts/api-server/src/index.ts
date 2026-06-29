@@ -1,5 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { initTelegramBot } from "./lib/telegram";
+import { initRoutineRunner } from "./lib/routine-runner";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +24,9 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  initTelegramBot();
+  initRoutineRunner().catch((e) =>
+    logger.error({ err: e }, "Routine runner init failed"),
+  );
 });
