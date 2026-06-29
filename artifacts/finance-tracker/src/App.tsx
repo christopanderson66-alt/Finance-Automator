@@ -20,6 +20,7 @@ import Goals from "@/pages/goals";
 import Mileage from "@/pages/mileage";
 import Taxes from "@/pages/taxes";
 import Assets from "@/pages/assets";
+import Scorecard from "@/pages/scorecard";
 import Login from "@/pages/login";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
@@ -41,6 +42,7 @@ import {
   Flame,
   Car,
   Receipt,
+  ClipboardCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -70,8 +72,9 @@ const NAV_SECTIONS = [
   {
     label: "Planning",
     items: [
+      { href: "/scorecard", label: "Monthly Scorecard", icon: ClipboardCheck, roles: ["admin", "spouse"] },
       { href: "/net-worth", label: "Net Worth", icon: LineChart, roles: ["admin", "spouse"] },
-      { href: "/retirement", label: "Retirement", icon: Flame, roles: ["admin", "spouse"] },
+      { href: "/retirement", label: "Retirement & FIRE", icon: Flame, roles: ["admin", "spouse"] },
       { href: "/goals", label: "Savings Goals", icon: Target, roles: ["admin", "spouse"] },
     ],
   },
@@ -225,6 +228,7 @@ function Router() {
       <Route path="/mileage" component={Mileage} />
       <Route path="/taxes" component={Taxes} />
       <Route path="/assets" component={Assets} />
+      <Route path="/scorecard" component={Scorecard} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
