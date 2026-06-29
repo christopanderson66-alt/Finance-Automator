@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, Link, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -274,6 +275,13 @@ function Router() {
 
 function AppInner() {
   const { user, loading } = useAuth();
+  const [location, navigate] = useLocation();
+
+  useEffect(() => {
+    if (!loading && !user && location !== "/guide") {
+      navigate("/guide", { replace: true });
+    }
+  }, [user, loading, location, navigate]);
 
   if (loading) {
     return (
@@ -289,13 +297,11 @@ function AppInner() {
   }
 
   if (!user) {
-    const path = window.location.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ""), "") || "/";
-    if (path === "/guide") return (
+    return (
       <div className="h-screen w-full bg-background dark">
         <Guide />
       </div>
     );
-    return <Login />;
   }
 
   return (
