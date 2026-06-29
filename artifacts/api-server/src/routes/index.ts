@@ -30,11 +30,12 @@ import emergencyFundRouter from "./emergency-fund";
 import insuranceRouter from "./insurance";
 import documentsRouter from "./documents";
 import onboardingRouter from "./onboarding";
+import guidePdfRouter from "./guide-pdf";
 import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
 
-const PUBLIC_PREFIXES = ["/health", "/auth/"];
+const PUBLIC_PREFIXES = ["/health", "/auth/", "/guide-pdf"];
 
 function authGuard(req: Request, res: Response, next: NextFunction) {
   if (PUBLIC_PREFIXES.some((p) => req.path.startsWith(p))) return next();
@@ -74,5 +75,6 @@ router.use(emergencyFundRouter);
 router.use(insuranceRouter);
 router.use(documentsRouter);
 router.use(onboardingRouter);
+router.use("/guide-pdf", guidePdfRouter);
 
 export default router;

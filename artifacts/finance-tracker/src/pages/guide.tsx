@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   ChevronLeft, ChevronRight, TrendingUp, Wallet, ArrowRightLeft,
   Zap, Target, BarChart3, LineChart, Flame, Car, Receipt, Users,
   Shield, CheckCircle2, Building2, Star, Lightbulb, AlertCircle,
-  Printer, X, Maximize2, Loader2
+  Download, X, Maximize2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Link } from "wouter";
@@ -683,54 +683,11 @@ function renderSlide(slide: any, n: number, total: number) {
 export default function Guide() {
   const [current, setCurrent] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
-  const [printMode, setPrintMode] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const captureRef = useRef<HTMLDivElement>(null);
   const total = SLIDES.length;
   const slide = SLIDES[current];
 
   const prev = useCallback(() => setCurrent(c => Math.max(0, c - 1)), []);
   const next = useCallback(() => setCurrent(c => Math.min(total - 1, c + 1)), [total]);
-
-  const handlePrint = useCallback(() => {
-    setPrintMode(true);
-    setTimeout(() => {
-      window.print();
-      setTimeout(() => setPrintMode(false), 800);
-    }, 150);
-  }, []);
-
-  const downloadPDF = useCallback(async () => {
-    setDownloading(true);
-    setPrintMode(true);
-    try {
-      await new Promise(r => setTimeout(r, 400));
-      const [{ default: jsPDF }, { default: html2canvas }] = await Promise.all([
-        import("jspdf"),
-        import("html2canvas"),
-      ]);
-      const W = 1280, H = 720;
-      const pdf = new jsPDF({ orientation: "landscape", unit: "px", format: [W, H], compress: true });
-      const slides = captureRef.current?.querySelectorAll<HTMLElement>(".capture-slide");
-      if (!slides) return;
-      for (let i = 0; i < slides.length; i++) {
-        const canvas = await html2canvas(slides[i], {
-          scale: 1,
-          useCORS: true,
-          backgroundColor: "#0a0f1e",
-          width: W,
-          height: H,
-          logging: false,
-        });
-        if (i > 0) pdf.addPage([W, H], "landscape");
-        pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, W, H);
-      }
-      pdf.save("FinanceTracker-Setup-Guide.pdf");
-    } finally {
-      setPrintMode(false);
-      setDownloading(false);
-    }
-  }, []);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -741,35 +698,6 @@ export default function Guide() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [prev, next]);
-
-  if (printMode) {
-    return (
-      <>
-        <style>{`
-          @media print {
-            @page { size: landscape; margin: 0; }
-            body * { visibility: hidden; }
-            #guide-print-root, #guide-print-root * { visibility: visible; }
-            #guide-print-root { position: absolute; top: 0; left: 0; width: 100%; }
-            .capture-slide { page-break-after: always; break-after: page; }
-          }
-        `}</style>
-        {downloading && (
-          <div className="fixed inset-0 z-[9999] bg-black/80 flex flex-col items-center justify-center gap-4">
-            <Loader2 className="w-10 h-10 text-primary animate-spin" />
-            <p className="text-white text-sm font-medium">Generating PDF… this takes about 20 seconds</p>
-          </div>
-        )}
-        <div id="guide-print-root" ref={captureRef}>
-          {SLIDES.map((s, i) => (
-            <div key={s.id} className="capture-slide" style={{ width: 1280, height: 720, overflow: "hidden", position: "relative" }}>
-              {renderSlide(s, i + 1, total)}
-            </div>
-          ))}
-        </div>
-      </>
-    );
-  }
 
   if (fullscreen) {
     return (
@@ -810,10 +738,10 @@ export default function Guide() {
           <span className="text-xs text-muted-foreground">— {slide.title}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={downloadPDF} disabled={downloading} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border disabled:opacity-50 disabled:cursor-not-allowed">
-            {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
-            {downloading ? "Generating…" : "Download PDF"}
-          </button>
+          <a href="/api/guide-pdf" download="FinanceTracker-Setup-Guide.pdf" className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border">
+            <Download className="w-3.5 h-3.5" />
+            Download PDF
+          </a>
           <button onClick={() => setFullscreen(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border">
             <Maximize2 className="w-3.5 h-3.5" />
             Present
