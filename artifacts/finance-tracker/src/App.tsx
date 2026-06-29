@@ -19,6 +19,7 @@ import Retirement from "@/pages/retirement";
 import Goals from "@/pages/goals";
 import Mileage from "@/pages/mileage";
 import Taxes from "@/pages/taxes";
+import Assets from "@/pages/assets";
 import Login from "@/pages/login";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
@@ -80,6 +81,7 @@ const NAV_SECTIONS = [
       { href: "/tagging-rules", label: "Auto-Tagging", icon: Zap, roles: ["admin"] },
       { href: "/mileage", label: "Mileage", icon: Car, roles: ["admin"] },
       { href: "/taxes", label: "Tax Estimator", icon: Receipt, roles: ["admin"] },
+      { href: "/assets", label: "Assets & Debt", icon: Building2, roles: ["admin"] },
       { href: "/routines", label: "Routines", icon: CalendarClock, roles: ["admin"] },
       { href: "/import", label: "Import", icon: Upload, roles: ["admin"] },
     ],
@@ -222,6 +224,7 @@ function Router() {
       <Route path="/goals" component={Goals} />
       <Route path="/mileage" component={Mileage} />
       <Route path="/taxes" component={Taxes} />
+      <Route path="/assets" component={Assets} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

@@ -23,6 +23,7 @@ import plReportRouter from "./pl-report";
 import usersRouter from "./users";
 import budgetIntelligenceRouter from "./budget-intelligence";
 import taxesRouter from "./taxes";
+import assetsRouter from "./assets";
 import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -60,5 +61,6 @@ router.use(plReportRouter);
 router.use(usersRouter);
 router.use(budgetIntelligenceRouter);
 router.use(taxesRouter);
+router.use(assetsRouter);
 
 export default router;

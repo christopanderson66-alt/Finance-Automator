@@ -15,3 +15,4 @@ export * from "./retirement";
 export * from "./savings-goals";
 export * from "./mileage";
 export * from "./taxes";
+export * from "./assets";

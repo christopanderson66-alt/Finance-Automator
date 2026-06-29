@@ -1,7 +1,9 @@
 import { Router, type IRouter } from "express";
-import { db, transactionsTable, mileageLogsTable, entitiesTable } from "@workspace/db";
+import { db, transactionsTable, mileageLogsTable, entitiesTable, businessLoansTable } from "@workspace/db";
 import { taxProfileTable, taxEntityConfigTable, quarterlyPaymentsTable, taxAdjustmentsTable } from "@workspace/db";
+import { depreciationSchedulesTable, loanInterestLogsTable, creditCardDebtsTable } from "@workspace/db";
 import { eq, and, gte, lte, sql, isNotNull } from "drizzle-orm";
+import { computeAnnualDepreciation } from "../lib/depreciation";
 
 const router: IRouter = Router();
 
@@ -226,6 +228,39 @@ router.get("/taxes/estimate", async (req, res): Promise<void> => {
     .groupBy(mileageLogsTable.entityId);
   const mileageMap = new Map(mileageRows.map((r) => [r.entityId, parseFloat(r.totalDeduction ?? "0")]));
 
+  // Load depreciation schedules — compute annual deduction per entity
+  const depAssets = await db.select().from(depreciationSchedulesTable);
+  const depByEntity: Record<number, number> = {};
+  for (const asset of depAssets) {
+    const dep = computeAnnualDepreciation(asset, year);
+    depByEntity[asset.entityId] = (depByEntity[asset.entityId] ?? 0) + dep.annual;
+  }
+
+  // Load loan interest logged for this year — keyed by entity
+  const loanInterestRows = await db
+    .select({ log: loanInterestLogsTable, loan: businessLoansTable })
+    .from(loanInterestLogsTable)
+    .leftJoin(businessLoansTable, eq(loanInterestLogsTable.loanId, businessLoansTable.id))
+    .where(eq(loanInterestLogsTable.taxYear, year));
+  const loanInterestByEntity: Record<number, number> = {};
+  for (const { log, loan } of loanInterestRows) {
+    const eid = loan?.entityId;
+    if (eid) loanInterestByEntity[eid] = (loanInterestByEntity[eid] ?? 0) + parseFloat(log.interestPaid);
+  }
+
+  // Load business credit card interest paid this year — keyed by entity
+  const ccCards = await db.select().from(creditCardDebtsTable).where(eq(creditCardDebtsTable.isBusinessCard, true));
+  const ccInterestByEntity: Record<number, number> = {};
+  let totalCCInterestNoEntity = 0;
+  for (const card of ccCards) {
+    const interest = parseFloat(card.ytdInterestPaid ?? "0");
+    if (card.entityId) {
+      ccInterestByEntity[card.entityId] = (ccInterestByEntity[card.entityId] ?? 0) + interest;
+    } else {
+      totalCCInterestNoEntity += interest;
+    }
+  }
+
   // Load manual adjustments
   const adjustments = await db.select().from(taxAdjustmentsTable).where(eq(taxAdjustmentsTable.taxYear, year));
   const manualIncome = adjustments.filter((a) => a.itemType === "income").reduce((s, a) => s + parseFloat(a.amount), 0);
@@ -243,17 +278,20 @@ router.get("/taxes/estimate", async (req, res): Promise<void> => {
     const revenue = parseFloat(tx?.revenue ?? "0");
     const deductibleExpenses = parseFloat(tx?.deductibleExpenses ?? "0");
     const mileageDeduction = mileageMap.get(entity.id) ?? 0;
-    const netProfit = Math.max(0, revenue - deductibleExpenses - mileageDeduction);
+    const depreciationDeduction = depByEntity[entity.id] ?? 0;
+    const loanInterestDeduction = loanInterestByEntity[entity.id] ?? 0;
+    const ccInterestDeduction = ccInterestByEntity[entity.id] ?? 0;
+    const netProfit = Math.max(0, revenue - deductibleExpenses - mileageDeduction - depreciationDeduction - loanInterestDeduction - ccInterestDeduction);
 
     // SE income depends on structure
     let seIncome = 0;
     let qbiIncome = 0;
     if (config.businessStructure === "sole_prop") {
-      seIncome = netProfit; // full profit subject to SE tax
+      seIncome = netProfit;
       qbiIncome = netProfit;
     } else if (config.businessStructure === "s_corp") {
-      seIncome = parseFloat(String(config.scorporationSalary ?? "0")); // only officer salary
-      qbiIncome = netProfit - seIncome; // S-corp distributions qualify for QBI
+      seIncome = parseFloat(String(config.scorporationSalary ?? "0"));
+      qbiIncome = Math.max(0, netProfit - seIncome);
     }
 
     return {
@@ -264,6 +302,9 @@ router.get("/taxes/estimate", async (req, res): Promise<void> => {
       revenue,
       deductibleExpenses,
       mileageDeduction,
+      depreciationDeduction,
+      loanInterestDeduction,
+      ccInterestDeduction,
       netProfit,
       seIncome,
       qbiIncome: Math.max(0, qbiIncome),
@@ -289,7 +330,8 @@ router.get("/taxes/estimate", async (req, res): Promise<void> => {
     ? (parseFloat(String(profile.homeAnnualRentMortgage ?? "0")) + parseFloat(String(profile.homeAnnualUtilities ?? "0"))) * homeOfficePct
     : 0;
 
-  const totalAboveTheLine = halfSETax + healthInsuranceDeduction + sepIra + homeOfficeDeduction + manualDeductions;
+  // Business CC interest not tied to any entity — still deductible
+  const totalAboveTheLine = halfSETax + healthInsuranceDeduction + sepIra + homeOfficeDeduction + manualDeductions + totalCCInterestNoEntity;
 
   // --- AGI ---
   const spouseW2 = parseFloat(String(profile.spouseW2Income ?? "0"));
