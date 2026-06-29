@@ -1,0 +1,2 @@
+- [FinanceTracker workflows](financetracker-workflows.md) — artifact-managed workflows are the canonical ones; don't create manual duplicates
+- [Plaid integration pattern](plaid-integration.md) — isPlaidConfigured guard, sandbox env, read-only access token storage
