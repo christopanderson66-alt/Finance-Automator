@@ -289,6 +289,8 @@ function AppInner() {
   }
 
   if (!user) {
+    const path = window.location.pathname.replace(import.meta.env.BASE_URL.replace(/\/$/, ""), "") || "/";
+    if (path === "/guide") return <Guide />;
     return <Login />;
   }
 
