@@ -14,6 +14,7 @@ import {
 import {
   TrendingUp, TrendingDown, Wallet, BarChart2, AlertTriangle,
   ArrowUpDown, RefreshCcw, ArrowRight, Plus, LineChart, Flame, Target,
+  CheckCircle2, Circle, X, Briefcase, Users, BookOpen, Rocket,
 } from "lucide-react";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -81,6 +82,188 @@ function EmptyDashboard() {
           </div>
           <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-green-500 transition-colors" />
         </a>
+      </div>
+    </div>
+  );
+}
+
+// ─── Getting Started Checklist ──────────────────────────────────────────────
+type OnboardingStatus = {
+  hasEntities: boolean;
+  hasAccounts: boolean;
+  hasSpouse: boolean;
+  hasBudgets: boolean;
+  hasRetirementProfile: boolean;
+  isComplete: boolean;
+};
+
+const DISMISS_KEY = "ft_setup_dismissed";
+
+function GettingStarted({ onDismiss }: { onDismiss: () => void }) {
+  const [status, setStatus] = useState<OnboardingStatus | null>(null);
+
+  useEffect(() => {
+    fetch(`${BASE}/api/onboarding/status`, { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => d && setStatus(d))
+      .catch(() => {});
+  }, []);
+
+  const steps: Array<{
+    key: keyof OnboardingStatus;
+    icon: React.ReactNode;
+    title: string;
+    desc: string;
+    href: string;
+    cta: string;
+  }> = [
+    {
+      key: "hasEntities",
+      icon: <Briefcase className="w-4 h-4" />,
+      title: "Add your business entities",
+      desc: "Name each LLC so transactions can be tagged by company.",
+      href: "/settings",
+      cta: "Go to Settings →",
+    },
+    {
+      key: "hasAccounts",
+      icon: <Wallet className="w-4 h-4" />,
+      title: "Connect a bank account",
+      desc: "Sync via Plaid (read-only) or import a CSV to get transactions flowing.",
+      href: "/accounts",
+      cta: "Go to Accounts →",
+    },
+    {
+      key: "hasSpouse",
+      icon: <Users className="w-4 h-4" />,
+      title: "Invite your spouse",
+      desc: "Create her login so she gets the Spouse View with high-level numbers.",
+      href: "/settings",
+      cta: "Go to Settings →",
+    },
+    {
+      key: "hasBudgets",
+      icon: <BarChart2 className="w-4 h-4" />,
+      title: "Set up budgets",
+      desc: "Monthly budgets per category so the dashboard can show you over/under.",
+      href: "/budgets",
+      cta: "Go to Budgets →",
+    },
+    {
+      key: "hasRetirementProfile",
+      icon: <Flame className="w-4 h-4" />,
+      title: "Configure your FIRE target",
+      desc: "Enter age, current savings, and monthly contributions to see your retirement projection.",
+      href: "/retirement",
+      cta: "Go to Retirement →",
+    },
+  ];
+
+  const completedCount = status
+    ? steps.filter((s) => status[s.key]).length
+    : 0;
+  const totalSteps = steps.length;
+
+  if (status?.isComplete) {
+    return (
+      <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-green-500">Setup complete!</p>
+            <p className="text-xs text-muted-foreground">All {totalSteps} setup steps are done. You're fully configured.</p>
+          </div>
+        </div>
+        <button onClick={onDismiss} className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors" title="Dismiss">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-card border border-border rounded-xl overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+            <Rocket className="w-4 h-4 text-primary" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Getting Started</p>
+            <p className="text-xs text-muted-foreground">
+              {status
+                ? `${completedCount} of ${totalSteps} steps complete`
+                : "Complete these steps to get the most out of FinanceTracker"}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {status && (
+            <div className="hidden sm:flex items-center gap-2">
+              <div className="h-1.5 w-32 bg-muted rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-primary rounded-full transition-all duration-500"
+                  style={{ width: `${(completedCount / totalSteps) * 100}%` }}
+                />
+              </div>
+              <span className="text-xs text-muted-foreground tabular-nums">{Math.round((completedCount / totalSteps) * 100)}%</span>
+            </div>
+          )}
+          <button onClick={onDismiss} className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors" title="Dismiss checklist">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Steps */}
+      <div className="divide-y divide-border">
+        {steps.map((step, i) => {
+          const done = status ? !!status[step.key] : false;
+          return (
+            <div key={step.key} className={`flex items-start gap-4 px-5 py-4 transition-colors ${done ? "opacity-50" : "hover:bg-muted/30"}`}>
+              {/* Step number / check */}
+              <div className={`mt-0.5 flex-shrink-0 ${done ? "text-green-500" : "text-muted-foreground"}`}>
+                {done
+                  ? <CheckCircle2 className="w-5 h-5" />
+                  : (
+                    <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/40 flex items-center justify-center">
+                      <span className="text-[10px] font-bold text-muted-foreground">{i + 1}</span>
+                    </div>
+                  )}
+              </div>
+
+              {/* Icon */}
+              <div className={`mt-0.5 flex-shrink-0 ${done ? "text-green-500/50" : "text-muted-foreground"}`}>
+                {step.icon}
+              </div>
+
+              {/* Text */}
+              <div className="flex-1 min-w-0">
+                <p className={`text-sm font-medium ${done ? "line-through text-muted-foreground" : ""}`}>{step.title}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{step.desc}</p>
+              </div>
+
+              {/* CTA */}
+              {!done && (
+                <a
+                  href={step.href}
+                  className="flex-shrink-0 text-xs font-medium text-primary hover:underline whitespace-nowrap mt-0.5"
+                >
+                  {step.cta}
+                </a>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Footer tip */}
+      <div className="px-5 py-3 border-t border-border bg-muted/20">
+        <p className="text-[11px] text-muted-foreground">
+          <BookOpen className="w-3 h-3 inline mr-1 -mt-0.5" />
+          Tip: Once bank accounts are connected, use <strong>Auto-Tagging</strong> in the sidebar to automatically classify your recurring merchants.
+        </p>
       </div>
     </div>
   );
@@ -159,6 +342,12 @@ function SpouseQuickView({ summary, netWorth, retirement }: { summary: DashSumma
 
 export default function Dashboard() {
   const [view, setView] = useState<ViewType>("all");
+  const [showSetup, setShowSetup] = useState(() => localStorage.getItem(DISMISS_KEY) !== "1");
+
+  function dismissSetup() {
+    localStorage.setItem(DISMISS_KEY, "1");
+    setShowSetup(false);
+  }
   const month = new Date().toISOString().slice(0, 7);
   const params = { month, type: view === "all" ? undefined : view };
 
@@ -223,23 +412,37 @@ export default function Dashboard() {
 
   return (
     <div className="p-8 space-y-8">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground text-sm mt-1">{new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
         </div>
-        <div className="flex gap-1 bg-muted rounded-lg p-1">
-          {tabs.map((t) => (
+        <div className="flex items-center gap-2 flex-wrap">
+          {!showSetup && (
             <button
-              key={t.value}
-              onClick={() => setView(t.value)}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${view === t.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              onClick={() => { localStorage.removeItem(DISMISS_KEY); setShowSetup(true); }}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground border border-border rounded-lg px-2.5 py-1.5 transition-colors"
             >
-              {t.label}
+              <Rocket className="w-3 h-3" />
+              Setup guide
             </button>
-          ))}
+          )}
+          <div className="flex gap-1 bg-muted rounded-lg p-1">
+            {tabs.map((t) => (
+              <button
+                key={t.value}
+                onClick={() => setView(t.value)}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${view === t.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+
+      {/* Getting Started checklist */}
+      {showSetup && <GettingStarted onDismiss={dismissSetup} />}
 
       {/* Empty state */}
       {!isFirstLoad && !hasData && <EmptyDashboard />}

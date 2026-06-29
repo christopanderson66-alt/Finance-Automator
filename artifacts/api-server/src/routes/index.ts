@@ -29,6 +29,7 @@ import scorecardRouter from "./scorecard";
 import emergencyFundRouter from "./emergency-fund";
 import insuranceRouter from "./insurance";
 import documentsRouter from "./documents";
+import onboardingRouter from "./onboarding";
 import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -72,5 +73,6 @@ router.use(scorecardRouter);
 router.use(emergencyFundRouter);
 router.use(insuranceRouter);
 router.use(documentsRouter);
+router.use(onboardingRouter);
 
 export default router;
