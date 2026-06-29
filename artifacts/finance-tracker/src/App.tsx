@@ -27,6 +27,8 @@ import Insurance from "@/pages/insurance";
 import Documents from "@/pages/documents";
 import Checklists from "@/pages/checklists";
 import BillCalendar from "@/pages/bill-calendar";
+import Help from "@/pages/help";
+import Guide from "@/pages/guide";
 import Login from "@/pages/login";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
@@ -55,6 +57,8 @@ import {
   FolderOpen,
   ListChecks,
   CalendarDays,
+  BookOpen,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -115,7 +119,9 @@ const NAV_SECTIONS = [
   {
     label: "",
     items: [
-      { href: "/settings", label: "Settings", icon: SettingsIcon, roles: ["admin", "spouse"] },
+      { href: "/guide",    label: "Setup Guide", icon: FileText,     roles: ["admin", "spouse"] },
+      { href: "/help",     label: "User Guide",  icon: BookOpen,     roles: ["admin", "spouse"] },
+      { href: "/settings", label: "Settings",    icon: SettingsIcon, roles: ["admin", "spouse"] },
     ],
   },
 ];
@@ -258,6 +264,8 @@ function Router() {
       <Route path="/documents" component={Documents} />
       <Route path="/checklists" component={Checklists} />
       <Route path="/bill-calendar" component={BillCalendar} />
+      <Route path="/guide" component={Guide} />
+      <Route path="/help" component={Help} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

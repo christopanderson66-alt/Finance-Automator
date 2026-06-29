@@ -5,3 +5,5 @@
 - [QB OAuth redirect URI](qb-oauth-redirect.md) — must build from x-forwarded-host/x-forwarded-proto headers; hardcoded localhost fails behind Replit proxy.
 - [New DB tables: routines, subscription_tracking, app_settings](new-tables-2026.md) — app_settings is key-value store for QB tokens + Telegram chat IDs; both QB and Telegram gracefully disabled without credentials.
 - [Phase 2-5 routes pattern](phase-2-5-routes.md) — new pages use direct fetch (not generated hooks); entityId/taxDeductible patched via raw fetch after generated mutate; budget-intelligence uses SQL aggregates not Drizzle ORM relations.
+- [Seed data pattern](seed-data.md) — SQL seed via psql; negative amounts = income; cast numeric explicitly (no '-'||amount string concat); separate BEGIN/COMMIT blocks so tagging/budget data survives a transaction error in the txn block.
+- [Guide + Help pages](guide-help-pages.md) — /guide = PPT-style 16-slide React deck (fullscreen, keyboard nav, print/present); /help = tabbed text guide; both in sidebar under unlabelled section; both behind auth.
