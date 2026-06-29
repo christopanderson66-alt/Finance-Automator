@@ -9,6 +9,7 @@ import Transactions from "@/pages/transactions";
 import Budgets from "@/pages/budgets";
 import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
+import Import from "@/pages/import";
 import {
   LayoutDashboard,
   Wallet,
@@ -17,6 +18,7 @@ import {
   Settings as SettingsIcon,
   Target,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +40,7 @@ function Sidebar() {
     { href: "/transactions", label: "Transactions", icon: ArrowRightLeft },
     { href: "/budgets", label: "Budgets", icon: Target },
     { href: "/reports", label: "Reports", icon: PieChart },
+    { href: "/import", label: "Import", icon: Upload },
     { href: "/settings", label: "Settings", icon: SettingsIcon },
   ];
 
@@ -126,6 +129,7 @@ function Router() {
       <Route path="/transactions" component={Transactions} />
       <Route path="/budgets" component={Budgets} />
       <Route path="/reports" component={Reports} />
+      <Route path="/import" component={Import} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
