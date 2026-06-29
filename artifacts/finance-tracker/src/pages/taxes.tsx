@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   Receipt, AlertTriangle, CheckCircle, TrendingDown, DollarSign,
-  Plus, Trash2, Building2, ChevronDown, ChevronRight, Info, X, Pencil,
+  Plus, Trash2, Building2, ChevronDown, ChevronRight, X, Pencil, Info,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from "recharts";
 
@@ -190,8 +190,42 @@ function ProfileForm({ initial, year, onSave, onCancel, saving }: {
     ? ((parseFloat(form.homeOfficeSqFt) / parseFloat(form.homeTotalSqFt)) * 100).toFixed(1)
     : "0";
 
+  const isFirstTime = !initial?.id;
+
   return (
     <div className="space-y-6">
+      {/* Prior-year cheat sheet — shown on first setup or when prior-year fields are still zero */}
+      {(isFirstTime || (parseFloat(form.priorYearTaxFederal) === 0 && parseFloat(form.priorYearTaxState) === 0)) && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/8 p-4 space-y-3">
+          <div className="flex items-center gap-2">
+            <Info className="w-4 h-4 text-amber-400 flex-shrink-0" />
+            <p className="text-sm font-semibold text-amber-300">Grab your prior-year tax return before filling this out</p>
+          </div>
+          <p className="text-xs text-amber-200/70 leading-relaxed">
+            You'll need 3–4 numbers from your most recent filed return. These drive the safe-harbor calculation so you don't get underpayment penalties.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="bg-black/20 rounded-lg px-3 py-2 space-y-0.5">
+              <p className="font-semibold text-amber-300">Federal 1040</p>
+              <p className="text-amber-100/70"><span className="font-mono bg-black/30 px-1 rounded">Line 11</span> — Adjusted Gross Income</p>
+              <p className="text-amber-100/70"><span className="font-mono bg-black/30 px-1 rounded">Line 24</span> — Total Tax (enter below as "Prior Year Federal Tax")</p>
+            </div>
+            <div className="bg-black/20 rounded-lg px-3 py-2 space-y-0.5">
+              <p className="font-semibold text-amber-300">Michigan MI-1040</p>
+              <p className="text-amber-100/70"><span className="font-mono bg-black/30 px-1 rounded">Line 21</span> — Michigan Income Tax (enter below as "Prior Year Michigan Tax")</p>
+            </div>
+            <div className="bg-black/20 rounded-lg px-3 py-2 space-y-0.5">
+              <p className="font-semibold text-amber-300">Schedule SE (if you have one)</p>
+              <p className="text-amber-100/70">Shows self-employment tax paid — already calculated here automatically</p>
+            </div>
+            <div className="bg-black/20 rounded-lg px-3 py-2 space-y-0.5">
+              <p className="font-semibold text-amber-300">Where to find returns</p>
+              <p className="text-amber-100/70">Your accountant's Canopy portal → Documents, or ask him for a PDF copy of your most recent 1040</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* Filing & Year */}
         <div className="space-y-1">
