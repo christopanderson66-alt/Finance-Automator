@@ -228,21 +228,23 @@ const SLIDES = [
   },
   {
     id: 14,
-    title: "Going Live — Checklist",
+    title: "Going Live — Step-by-Step Checklist",
     type: "checklist" as const,
     accent: "#22c55e",
-    notes: "Follow this exact order to transition from demo data to live data. Deviating from this order creates extra cleanup work.",
+    notes: "Follow this exact order. Setting up tagging rules BEFORE connecting banks means your first sync is already classified — skipping this creates hours of manual cleanup.",
     checkItems: [
-      { done: false, text: "Change demo passwords (Settings → Users) — use strong unique passwords" },
-      { done: false, text: "Add PLAID_CLIENT_ID and PLAID_SECRET environment variables" },
-      { done: false, text: "Set up all Auto-Tagging rules BEFORE connecting banks" },
-      { done: false, text: "Clear sample data (Settings → Data Management → Clear Sample Data)" },
-      { done: false, text: "Connect first bank account (Chase Business Checking — Amazing Blue Inc)" },
-      { done: false, text: "Review and classify first sync — filter 'uncategorized'" },
-      { done: false, text: "Connect remaining bank accounts one by one" },
-      { done: false, text: "Update Net Worth with real balances" },
-      { done: false, text: "Update Retirement profile with actual account balances" },
-      { done: false, text: "Set up weekly routine: Monday = sync + classify + review dashboard" },
+      { done: false, text: "Get Plaid API keys: go to dashboard.plaid.com → Team Settings → Keys — copy Client ID + Secret" },
+      { done: false, text: "In Replit: click the 🔒 Secrets icon (left sidebar) → add PLAID_CLIENT_ID, PLAID_SECRET, and PLAID_ENV=production" },
+      { done: false, text: "Restart the API Server workflow (top-right of editor) to load the new secrets" },
+      { done: false, text: "Change demo passwords now — Settings → Users → click 'Change Password' for john and sarah" },
+      { done: false, text: "Build out Auto-Tagging rules first — Business → Auto-Tagging (26 sample rules are already loaded as a starting point)" },
+      { done: false, text: "Clear sample data — Settings → Data Management → Clear Sample Data (this deletes all demo transactions)" },
+      { done: false, text: "Connect first bank account — Accounts page → Connect Bank Account → select Chase Business Checking" },
+      { done: false, text: "Review first sync: Transactions → filter 'Uncategorized' → classify entity + type for each" },
+      { done: false, text: "Connect remaining bank accounts one at a time (WF Business, WF Personal, etc.)" },
+      { done: false, text: "Update Net Worth entries with real asset values and liability balances" },
+      { done: false, text: "Update Retirement profile with real account balances and actual contribution amounts" },
+      { done: false, text: "Set weekly reminder: Monday morning = sync all accounts + review dashboard" },
     ],
   },
   {
@@ -259,10 +261,21 @@ const SLIDES = [
   },
   {
     id: 16,
-    title: "You're Ready",
-    type: "closing" as const,
+    title: "Go Live with Real Data",
+    type: "golive" as const,
     accent: "#22c55e",
-    notes: "The full user guide is available anytime at User Guide in the sidebar. All features have detailed step-by-step instructions.",
+    notes: "Use sandbox keys first to test the Plaid connection end-to-end before switching to production keys. Sandbox has fake bank accounts you can connect with test credentials.",
+    plaidSteps: [
+      { step: "1", label: "Get your Plaid keys", detail: "dashboard.plaid.com → Team Settings → Keys → copy Client ID + Secret" },
+      { step: "2", label: "Add to Replit Secrets", detail: "Click 🔒 Secrets icon in left sidebar → add PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV" },
+      { step: "3", label: "Restart the API Server", detail: "Workflows panel (top-right) → restart 'API Server' so it picks up the new keys" },
+      { step: "4", label: "Connect your first bank", detail: "Accounts page → Connect Bank Account → follow Plaid Link flow → select Chase Business" },
+    ],
+    envVars: [
+      { name: "PLAID_CLIENT_ID", value: "from dashboard.plaid.com", note: "same for sandbox & production" },
+      { name: "PLAID_SECRET",    value: "sandbox key first, then production key", note: "two different values" },
+      { name: "PLAID_ENV",       value: '"sandbox" or "production"', note: "sandbox = fake banks for testing" },
+    ],
   },
 ];
 
@@ -605,6 +618,48 @@ function ClosingSlide({ slide, n, total }: { slide: any; n: number; total: numbe
   );
 }
 
+function GoLiveSlide({ slide, n, total }: { slide: any; n: number; total: number }) {
+  return (
+    <SlideWrapper accent={slide.accent} number={n} total={total}>
+      <div className="flex-1 flex flex-col px-14 pt-10 pb-8">
+        <AccentBar color={slide.accent} />
+        <h2 className="text-3xl font-bold text-white mb-1">{slide.title}</h2>
+        <p className="text-white/40 text-sm mb-7">Four steps to connect your real bank accounts via Plaid</p>
+
+        <div className="grid grid-cols-2 gap-5 mb-6">
+          {slide.plaidSteps.map(({ step, label, detail }: any) => (
+            <div key={step} className="rounded-xl p-5 border border-white/5 flex gap-4" style={{ background: "rgba(255,255,255,0.02)" }}>
+              <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 text-sm font-black" style={{ backgroundColor: slide.accent + "20", color: slide.accent }}>
+                {step}
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-white mb-1">{label}</p>
+                <p className="text-xs text-white/45 leading-relaxed">{detail}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-xl border border-white/5 overflow-hidden" style={{ background: "rgba(0,0,0,0.3)" }}>
+          <div className="px-5 py-2.5 border-b border-white/5 flex items-center gap-2">
+            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: slide.accent }} />
+            <span className="text-xs font-semibold text-white/60 uppercase tracking-wider">Required Environment Variables</span>
+          </div>
+          <div className="divide-y divide-white/5">
+            {slide.envVars.map(({ name, value, note }: any) => (
+              <div key={name} className="px-5 py-3 flex items-center gap-4">
+                <code className="text-xs font-mono px-2 py-1 rounded w-44 flex-shrink-0" style={{ backgroundColor: slide.accent + "15", color: slide.accent }}>{name}</code>
+                <span className="text-xs text-white/50 flex-1">{value}</span>
+                <span className="text-xs text-white/25 italic">{note}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </SlideWrapper>
+  );
+}
+
 function renderSlide(slide: any, n: number, total: number) {
   switch (slide.type) {
     case "cover":       return <CoverSlide slide={slide} n={n} total={total} />;
@@ -618,6 +673,7 @@ function renderSlide(slide: any, n: number, total: number) {
     case "checklist":   return <ChecklistSlide slide={slide} n={n} total={total} />;
     case "routine":     return <RoutineSlide slide={slide} n={n} total={total} />;
     case "closing":     return <ClosingSlide slide={slide} n={n} total={total} />;
+    case "golive":      return <GoLiveSlide slide={slide} n={n} total={total} />;
     default:            return null;
   }
 }
@@ -627,11 +683,20 @@ function renderSlide(slide: any, n: number, total: number) {
 export default function Guide() {
   const [current, setCurrent] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [printMode, setPrintMode] = useState(false);
   const total = SLIDES.length;
   const slide = SLIDES[current];
 
   const prev = useCallback(() => setCurrent(c => Math.max(0, c - 1)), []);
   const next = useCallback(() => setCurrent(c => Math.min(total - 1, c + 1)), [total]);
+
+  const handlePrint = useCallback(() => {
+    setPrintMode(true);
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => setPrintMode(false), 800);
+    }, 150);
+  }, []);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -642,6 +707,29 @@ export default function Guide() {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [prev, next]);
+
+  if (printMode) {
+    return (
+      <>
+        <style>{`
+          @media print {
+            @page { size: landscape; margin: 0; }
+            body * { visibility: hidden; }
+            #guide-print-root, #guide-print-root * { visibility: visible; }
+            #guide-print-root { position: absolute; top: 0; left: 0; width: 100%; }
+            .guide-print-slide { page-break-after: always; break-after: page; height: 100vh; width: 100vw; overflow: hidden; }
+          }
+        `}</style>
+        <div id="guide-print-root">
+          {SLIDES.map((s, i) => (
+            <div key={s.id} className="guide-print-slide" style={{ height: "100vh", width: "100vw", pageBreakAfter: "always", overflow: "hidden", position: "relative" }}>
+              {renderSlide(s, i + 1, total)}
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
 
   if (fullscreen) {
     return (
@@ -682,9 +770,9 @@ export default function Guide() {
           <span className="text-xs text-muted-foreground">— {slide.title}</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => window.print()} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border">
+          <button onClick={handlePrint} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border">
             <Printer className="w-3.5 h-3.5" />
-            Print / PDF
+            Download PDF
           </button>
           <button onClick={() => setFullscreen(true)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors border border-border">
             <Maximize2 className="w-3.5 h-3.5" />
