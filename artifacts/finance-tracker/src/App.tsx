@@ -18,6 +18,7 @@ import NetWorth from "@/pages/net-worth";
 import Retirement from "@/pages/retirement";
 import Goals from "@/pages/goals";
 import Mileage from "@/pages/mileage";
+import Taxes from "@/pages/taxes";
 import Login from "@/pages/login";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
@@ -38,6 +39,7 @@ import {
   LineChart,
   Flame,
   Car,
+  Receipt,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -77,6 +79,7 @@ const NAV_SECTIONS = [
     items: [
       { href: "/tagging-rules", label: "Auto-Tagging", icon: Zap, roles: ["admin"] },
       { href: "/mileage", label: "Mileage", icon: Car, roles: ["admin"] },
+      { href: "/taxes", label: "Tax Estimator", icon: Receipt, roles: ["admin"] },
       { href: "/routines", label: "Routines", icon: CalendarClock, roles: ["admin"] },
       { href: "/import", label: "Import", icon: Upload, roles: ["admin"] },
     ],
@@ -218,6 +221,7 @@ function Router() {
       <Route path="/retirement" component={Retirement} />
       <Route path="/goals" component={Goals} />
       <Route path="/mileage" component={Mileage} />
+      <Route path="/taxes" component={Taxes} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

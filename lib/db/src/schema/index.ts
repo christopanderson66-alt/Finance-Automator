@@ -14,3 +14,4 @@ export * from "./net-worth";
 export * from "./retirement";
 export * from "./savings-goals";
 export * from "./mileage";
+export * from "./taxes";
