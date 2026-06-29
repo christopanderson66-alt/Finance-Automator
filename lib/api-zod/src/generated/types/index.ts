@@ -7,6 +7,7 @@
  */
 
 export * from './account';
+export * from './autoCategorizeResult';
 export * from './budget';
 export * from './budgetInput';
 export * from './budgetInputPeriod';
@@ -17,9 +18,13 @@ export * from './budgetType';
 export * from './budgetUpdate';
 export * from './budgetUpdatePeriod';
 export * from './budgetUpdateType';
+export * from './bulkTransactionUpdate';
+export * from './bulkTransactionUpdateType';
+export * from './bulkUpdateResult';
 export * from './category';
 export * from './categoryInput';
 export * from './categorySpending';
+export * from './categoryUpdate';
 export * from './dashboardSummary';
 export * from './deleteResult';
 export * from './exchangeTokenResponse';
@@ -36,6 +41,7 @@ export * from './listTransactionsParams';
 export * from './listTransactionsType';
 export * from './monthlyReport';
 export * from './publicTokenInput';
+export * from './recurringTransaction';
 export * from './syncResult';
 export * from './transaction';
 export * from './transactionList';

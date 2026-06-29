@@ -356,3 +356,75 @@ export const GetMonthlyReportResponseItem = zod.object({
 export const GetMonthlyReportResponse = zod.array(GetMonthlyReportResponseItem)
 
 
+/**
+ * @summary Update a category name, color, or icon
+ */
+export const UpdateCategoryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateCategoryBody = zod.object({
+  "name": zod.string().optional(),
+  "color": zod.string().optional(),
+  "icon": zod.string().optional()
+})
+
+export const UpdateCategoryResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "color": zod.string(),
+  "icon": zod.string(),
+  "isDefault": zod.boolean()
+})
+
+
+/**
+ * @summary Delete a custom category (clears it from transactions)
+ */
+export const DeleteCategoryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteCategoryResponse = zod.object({
+  "success": zod.boolean()
+})
+
+
+/**
+ * @summary Bulk update type and/or category for multiple transactions
+ */
+export const BulkUpdateTransactionsBody = zod.object({
+  "ids": zod.array(zod.number()),
+  "type": zod.enum(['home', 'business', 'uncategorized']).optional(),
+  "categoryId": zod.number().nullish()
+})
+
+export const BulkUpdateTransactionsResponse = zod.object({
+  "updated": zod.number()
+})
+
+
+/**
+ * @summary Use AI to auto-categorize uncategorized transactions by merchant name
+ */
+export const AutoCategorizeTransactionsResponse = zod.object({
+  "categorized": zod.number(),
+  "skipped": zod.number()
+})
+
+
+/**
+ * @summary Detect recurring and subscription transactions
+ */
+export const GetRecurringTransactionsResponseItem = zod.object({
+  "merchantName": zod.string(),
+  "amount": zod.number(),
+  "frequency": zod.string(),
+  "lastDate": zod.string(),
+  "count": zod.number(),
+  "categoryName": zod.string().nullish(),
+  "categoryColor": zod.string().nullish()
+})
+export const GetRecurringTransactionsResponse = zod.array(GetRecurringTransactionsResponseItem)
+
+

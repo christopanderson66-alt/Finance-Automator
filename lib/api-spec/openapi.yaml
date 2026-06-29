@@ -417,6 +417,95 @@ paths:
                 items:
                   $ref: "#/components/schemas/MonthlyReport"
 
+  /categories/{id}:
+    patch:
+      operationId: updateCategory
+      tags: [categories]
+      summary: Update a category name, color, or icon
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdate"
+      responses:
+        "200":
+          description: Updated category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+    delete:
+      operationId: deleteCategory
+      tags: [categories]
+      summary: Delete a custom category (clears it from transactions)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Delete result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteResult"
+
+  /transactions/bulk-update:
+    post:
+      operationId: bulkUpdateTransactions
+      tags: [transactions]
+      summary: Bulk update type and/or category for multiple transactions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkTransactionUpdate"
+      responses:
+        "200":
+          description: Bulk update result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkUpdateResult"
+
+  /transactions/auto-categorize:
+    post:
+      operationId: autoCategorizeTransactions
+      tags: [transactions]
+      summary: Use AI to auto-categorize uncategorized transactions by merchant name
+      responses:
+        "200":
+          description: Auto-categorization result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoCategorizeResult"
+
+  /transactions/recurring:
+    get:
+      operationId: getRecurringTransactions
+      tags: [transactions]
+      summary: Detect recurring and subscription transactions
+      responses:
+        "200":
+          description: List of recurring transaction groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecurringTransaction"
+
 components:
   schemas:
     HealthStatus:
@@ -705,3 +794,62 @@ components:
           type: number
         net:
           type: number
+
+    CategoryUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        color:
+          type: string
+        icon:
+          type: string
+
+    BulkTransactionUpdate:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+        type:
+          type: string
+          enum: [home, business, uncategorized]
+        categoryId:
+          type: ["integer", "null"]
+
+    BulkUpdateResult:
+      type: object
+      required: [updated]
+      properties:
+        updated:
+          type: integer
+
+    AutoCategorizeResult:
+      type: object
+      required: [categorized, skipped]
+      properties:
+        categorized:
+          type: integer
+        skipped:
+          type: integer
+
+    RecurringTransaction:
+      type: object
+      required: [merchantName, amount, frequency, lastDate, count]
+      properties:
+        merchantName:
+          type: string
+        amount:
+          type: number
+        frequency:
+          type: string
+        lastDate:
+          type: string
+        count:
+          type: integer
+        categoryName:
+          type: ["string", "null"]
+        categoryColor:
+          type: ["string", "null"]

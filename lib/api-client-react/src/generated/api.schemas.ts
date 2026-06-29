@@ -245,6 +245,49 @@ export interface MonthlyReport {
   net: number;
 }
 
+export interface CategoryUpdate {
+  name?: string;
+  color?: string;
+  icon?: string;
+}
+
+export type BulkTransactionUpdateType = typeof BulkTransactionUpdateType[keyof typeof BulkTransactionUpdateType];
+
+
+export const BulkTransactionUpdateType = {
+  home: 'home',
+  business: 'business',
+  uncategorized: 'uncategorized',
+} as const;
+
+export interface BulkTransactionUpdate {
+  ids: number[];
+  type?: BulkTransactionUpdateType;
+  /** @nullable */
+  categoryId?: number | null;
+}
+
+export interface BulkUpdateResult {
+  updated: number;
+}
+
+export interface AutoCategorizeResult {
+  categorized: number;
+  skipped: number;
+}
+
+export interface RecurringTransaction {
+  merchantName: string;
+  amount: number;
+  frequency: string;
+  lastDate: string;
+  count: number;
+  /** @nullable */
+  categoryName?: string | null;
+  /** @nullable */
+  categoryColor?: string | null;
+}
+
 export type ListTransactionsParams = {
 type?: ListTransactionsType;
 /**

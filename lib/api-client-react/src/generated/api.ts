@@ -21,13 +21,17 @@ import type {
 
 import type {
   Account,
+  AutoCategorizeResult,
   Budget,
   BudgetInput,
   BudgetStatus,
   BudgetUpdate,
+  BulkTransactionUpdate,
+  BulkUpdateResult,
   Category,
   CategoryInput,
   CategorySpending,
+  CategoryUpdate,
   DashboardSummary,
   DeleteResult,
   ExchangeTokenResponse,
@@ -40,6 +44,7 @@ import type {
   ListTransactionsParams,
   MonthlyReport,
   PublicTokenInput,
+  RecurringTransaction,
   SyncResult,
   Transaction,
   TransactionList,
@@ -1498,6 +1503,364 @@ export function useGetMonthlyReport<TData = Awaited<ReturnType<typeof getMonthly
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetMonthlyReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateCategoryUrl = (id: number,) => {
+
+
+
+
+  return `/api/categories/${id}`
+}
+
+/**
+ * @summary Update a category name, color, or icon
+ */
+export const updateCategory = async (id: number,
+    categoryUpdate: CategoryUpdate, options?: RequestInit): Promise<Category> => {
+
+  return customFetch<Category>(getUpdateCategoryUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(categoryUpdate)
+  }
+);}
+
+
+
+
+export const getUpdateCategoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCategory>>, TError,{id: number;data: BodyType<CategoryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCategory>>, TError,{id: number;data: BodyType<CategoryUpdate>}, TContext> => {
+
+const mutationKey = ['updateCategory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCategory>>, {id: number;data: BodyType<CategoryUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCategory(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof updateCategory>>>
+    export type UpdateCategoryMutationBody = BodyType<CategoryUpdate>
+    export type UpdateCategoryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a category name, color, or icon
+ */
+export const useUpdateCategory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCategory>>, TError,{id: number;data: BodyType<CategoryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCategory>>,
+        TError,
+        {id: number;data: BodyType<CategoryUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCategoryMutationOptions(options));
+    }
+
+export const getDeleteCategoryUrl = (id: number,) => {
+
+
+
+
+  return `/api/categories/${id}`
+}
+
+/**
+ * @summary Delete a custom category (clears it from transactions)
+ */
+export const deleteCategory = async (id: number, options?: RequestInit): Promise<DeleteResult> => {
+
+  return customFetch<DeleteResult>(getDeleteCategoryUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCategoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCategory>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCategory>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteCategory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCategory>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteCategory(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCategoryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCategory>>>
+
+    export type DeleteCategoryMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a custom category (clears it from transactions)
+ */
+export const useDeleteCategory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCategory>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCategory>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteCategoryMutationOptions(options));
+    }
+
+export const getBulkUpdateTransactionsUrl = () => {
+
+
+
+
+  return `/api/transactions/bulk-update`
+}
+
+/**
+ * @summary Bulk update type and/or category for multiple transactions
+ */
+export const bulkUpdateTransactions = async (bulkTransactionUpdate: BulkTransactionUpdate, options?: RequestInit): Promise<BulkUpdateResult> => {
+
+  return customFetch<BulkUpdateResult>(getBulkUpdateTransactionsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(bulkTransactionUpdate)
+  }
+);}
+
+
+
+
+export const getBulkUpdateTransactionsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateTransactions>>, TError,{data: BodyType<BulkTransactionUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateTransactions>>, TError,{data: BodyType<BulkTransactionUpdate>}, TContext> => {
+
+const mutationKey = ['bulkUpdateTransactions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkUpdateTransactions>>, {data: BodyType<BulkTransactionUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  bulkUpdateTransactions(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BulkUpdateTransactionsMutationResult = NonNullable<Awaited<ReturnType<typeof bulkUpdateTransactions>>>
+    export type BulkUpdateTransactionsMutationBody = BodyType<BulkTransactionUpdate>
+    export type BulkUpdateTransactionsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Bulk update type and/or category for multiple transactions
+ */
+export const useBulkUpdateTransactions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkUpdateTransactions>>, TError,{data: BodyType<BulkTransactionUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof bulkUpdateTransactions>>,
+        TError,
+        {data: BodyType<BulkTransactionUpdate>},
+        TContext
+      > => {
+      return useMutation(getBulkUpdateTransactionsMutationOptions(options));
+    }
+
+export const getAutoCategorizeTransactionsUrl = () => {
+
+
+
+
+  return `/api/transactions/auto-categorize`
+}
+
+/**
+ * @summary Use AI to auto-categorize uncategorized transactions by merchant name
+ */
+export const autoCategorizeTransactions = async ( options?: RequestInit): Promise<AutoCategorizeResult> => {
+
+  return customFetch<AutoCategorizeResult>(getAutoCategorizeTransactionsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAutoCategorizeTransactionsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoCategorizeTransactions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof autoCategorizeTransactions>>, TError,void, TContext> => {
+
+const mutationKey = ['autoCategorizeTransactions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof autoCategorizeTransactions>>, void> = () => {
+
+
+          return  autoCategorizeTransactions(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AutoCategorizeTransactionsMutationResult = NonNullable<Awaited<ReturnType<typeof autoCategorizeTransactions>>>
+
+    export type AutoCategorizeTransactionsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Use AI to auto-categorize uncategorized transactions by merchant name
+ */
+export const useAutoCategorizeTransactions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoCategorizeTransactions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof autoCategorizeTransactions>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAutoCategorizeTransactionsMutationOptions(options));
+    }
+
+export const getGetRecurringTransactionsUrl = () => {
+
+
+
+
+  return `/api/transactions/recurring`
+}
+
+/**
+ * @summary Detect recurring and subscription transactions
+ */
+export const getRecurringTransactions = async ( options?: RequestInit): Promise<RecurringTransaction[]> => {
+
+  return customFetch<RecurringTransaction[]>(getGetRecurringTransactionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRecurringTransactionsQueryKey = () => {
+    return [
+    `/api/transactions/recurring`
+    ] as const;
+    }
+
+
+export const getGetRecurringTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof getRecurringTransactions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecurringTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRecurringTransactionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecurringTransactions>>> = ({ signal }) => getRecurringTransactions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRecurringTransactions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRecurringTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof getRecurringTransactions>>>
+export type GetRecurringTransactionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Detect recurring and subscription transactions
+ */
+
+export function useGetRecurringTransactions<TData = Awaited<ReturnType<typeof getRecurringTransactions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecurringTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRecurringTransactionsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
