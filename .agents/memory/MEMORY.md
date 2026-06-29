@@ -4,3 +4,4 @@
 - [Telegram + routine runner startup](telegram-routine-startup.md) — both initialized in index.ts after app.listen; graceful no-op when tokens absent; polling interval 2000ms.
 - [QB OAuth redirect URI](qb-oauth-redirect.md) — must build from x-forwarded-host/x-forwarded-proto headers; hardcoded localhost fails behind Replit proxy.
 - [New DB tables: routines, subscription_tracking, app_settings](new-tables-2026.md) — app_settings is key-value store for QB tokens + Telegram chat IDs; both QB and Telegram gracefully disabled without credentials.
+- [Phase 2-5 routes pattern](phase-2-5-routes.md) — new pages use direct fetch (not generated hooks); entityId/taxDeductible patched via raw fetch after generated mutate; budget-intelligence uses SQL aggregates not Drizzle ORM relations.

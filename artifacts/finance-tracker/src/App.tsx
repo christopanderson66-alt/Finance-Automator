@@ -13,6 +13,11 @@ import Import from "@/pages/import";
 import Routines from "@/pages/routines";
 import Subscriptions from "@/pages/subscriptions";
 import Loans from "@/pages/loans";
+import TaggingRules from "@/pages/tagging-rules";
+import NetWorth from "@/pages/net-worth";
+import Retirement from "@/pages/retirement";
+import Goals from "@/pages/goals";
+import Mileage from "@/pages/mileage";
 import Login from "@/pages/login";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import {
@@ -29,6 +34,10 @@ import {
   Building2,
   LogOut,
   User,
+  Zap,
+  LineChart,
+  Flame,
+  Car,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -42,24 +51,47 @@ const queryClient = new QueryClient({
   },
 });
 
+const NAV_SECTIONS = [
+  {
+    label: "Overview",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "spouse"] },
+      { href: "/accounts", label: "Accounts", icon: Wallet, roles: ["admin", "spouse"] },
+      { href: "/transactions", label: "Transactions", icon: ArrowRightLeft, roles: ["admin", "spouse"] },
+      { href: "/budgets", label: "Budgets", icon: Target, roles: ["admin", "spouse"] },
+      { href: "/reports", label: "Reports", icon: PieChart, roles: ["admin", "spouse"] },
+      { href: "/subscriptions", label: "Subscriptions", icon: RefreshCw, roles: ["admin", "spouse"] },
+      { href: "/loans", label: "Loans", icon: Building2, roles: ["admin", "spouse"] },
+    ],
+  },
+  {
+    label: "Planning",
+    items: [
+      { href: "/net-worth", label: "Net Worth", icon: LineChart, roles: ["admin", "spouse"] },
+      { href: "/retirement", label: "Retirement", icon: Flame, roles: ["admin", "spouse"] },
+      { href: "/goals", label: "Savings Goals", icon: Target, roles: ["admin", "spouse"] },
+    ],
+  },
+  {
+    label: "Business",
+    items: [
+      { href: "/tagging-rules", label: "Auto-Tagging", icon: Zap, roles: ["admin"] },
+      { href: "/mileage", label: "Mileage", icon: Car, roles: ["admin"] },
+      { href: "/routines", label: "Routines", icon: CalendarClock, roles: ["admin"] },
+      { href: "/import", label: "Import", icon: Upload, roles: ["admin"] },
+    ],
+  },
+  {
+    label: "",
+    items: [
+      { href: "/settings", label: "Settings", icon: SettingsIcon, roles: ["admin", "spouse"] },
+    ],
+  },
+];
+
 function Sidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
-
-  const allNavItems = [
-    { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "spouse"] },
-    { href: "/accounts", label: "Accounts", icon: Wallet, roles: ["admin", "spouse"] },
-    { href: "/transactions", label: "Transactions", icon: ArrowRightLeft, roles: ["admin", "spouse"] },
-    { href: "/budgets", label: "Budgets", icon: Target, roles: ["admin", "spouse"] },
-    { href: "/reports", label: "Reports", icon: PieChart, roles: ["admin", "spouse"] },
-    { href: "/subscriptions", label: "Subscriptions", icon: RefreshCw, roles: ["admin", "spouse"] },
-    { href: "/loans", label: "Loans", icon: Building2, roles: ["admin", "spouse"] },
-    { href: "/routines", label: "Routines", icon: CalendarClock, roles: ["admin"] },
-    { href: "/import", label: "Import", icon: Upload, roles: ["admin"] },
-    { href: "/settings", label: "Settings", icon: SettingsIcon, roles: ["admin", "spouse"] },
-  ];
-
-  const navItems = allNavItems.filter(item => user?.role && item.roles.includes(user.role));
 
   return (
     <div className="w-60 bg-sidebar border-r border-sidebar-border h-screen flex-shrink-0 flex flex-col hidden md:flex text-sidebar-foreground">
@@ -71,24 +103,35 @@ function Sidebar() {
           <h1 className="text-base font-bold tracking-tight">FinanceTracker</h1>
         </div>
       </div>
-      <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = location === item.href;
+      <nav className="flex-1 px-3 space-y-4 overflow-y-auto pb-4">
+        {NAV_SECTIONS.map((section) => {
+          const visibleItems = section.items.filter((item) => user?.role && item.roles.includes(user.role));
+          if (!visibleItems.length) return null;
           return (
-            <Link key={item.href} href={item.href}>
-              <div
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors cursor-pointer text-sm font-medium",
-                  isActive
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                    : "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-                )}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </div>
-            </Link>
+            <div key={section.label} className="space-y-0.5">
+              {section.label && (
+                <p className="text-xs font-medium text-sidebar-foreground/30 uppercase tracking-wider px-3 py-1">{section.label}</p>
+              )}
+              {visibleItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location === item.href;
+                return (
+                  <Link key={item.href} href={item.href}>
+                    <div
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2.5 rounded-md transition-colors cursor-pointer text-sm font-medium",
+                        isActive
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                          : "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                      )}
+                    >
+                      <Icon className="w-4 h-4 flex-shrink-0" />
+                      {item.label}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
@@ -170,6 +213,11 @@ function Router() {
       <Route path="/subscriptions" component={Subscriptions} />
       <Route path="/routines" component={Routines} />
       <Route path="/loans" component={Loans} />
+      <Route path="/tagging-rules" component={TaggingRules} />
+      <Route path="/net-worth" component={NetWorth} />
+      <Route path="/retirement" component={Retirement} />
+      <Route path="/goals" component={Goals} />
+      <Route path="/mileage" component={Mileage} />
       <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>

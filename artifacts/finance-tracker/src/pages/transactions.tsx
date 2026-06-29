@@ -33,9 +33,11 @@ const TYPE_COLORS: Record<string, string> = {
   uncategorized: "bg-muted text-muted-foreground",
 };
 
+type Entity = { id: number; name: string };
+
 // --- Edit Sheet ---
 function EditSheet({ tx, onClose }: {
-  tx: { id: number; merchantName: string; amount: number; date: string; type: string; categoryId: number | null; note: string | null };
+  tx: { id: number; merchantName: string; amount: number; date: string; type: string; categoryId: number | null; entityId?: number | null; taxDeductible?: boolean; note: string | null };
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -43,15 +45,32 @@ function EditSheet({ tx, onClose }: {
   const updateTx = useUpdateTransaction();
   const [type, setType] = useState<TxType>(tx.type as TxType);
   const [categoryId, setCategoryId] = useState<number | null>(tx.categoryId);
+  const [entityId, setEntityId] = useState<number | null>(tx.entityId ?? null);
+  const [taxDeductible, setTaxDeductible] = useState(tx.taxDeductible ?? false);
   const [note, setNote] = useState(tx.note ?? "");
   const [saving, setSaving] = useState(false);
+  const [entities, setEntities] = useState<Entity[]>([]);
+
+  useState(() => {
+    fetch(`${BASE}/api/entities`, { credentials: "include" })
+      .then((r) => r.json())
+      .then(setEntities)
+      .catch(() => {});
+  });
 
   const handleSave = () => {
     setSaving(true);
     updateTx.mutate(
       { id: tx.id, data: { type, categoryId, note: note || null } },
       {
-        onSuccess: () => {
+        onSuccess: async () => {
+          // Also patch entityId and taxDeductible (not in generated schema)
+          await fetch(`${BASE}/api/transactions/${tx.id}`, {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type, categoryId, note: note || null, entityId, taxDeductible }),
+          });
           queryClient.invalidateQueries({ queryKey: getListTransactionsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
           setSaving(false);
@@ -93,6 +112,20 @@ function EditSheet({ tx, onClose }: {
         </div>
 
         <div className="space-y-2">
+          <label className="text-sm font-medium">Company</label>
+          <select
+            value={entityId ?? ""}
+            onChange={(e) => setEntityId(e.target.value ? parseInt(e.target.value) : null)}
+            className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+          >
+            <option value="">Personal (no company)</option>
+            {entities.map((e) => (
+              <option key={e.id} value={e.id}>{e.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-2">
           <label className="text-sm font-medium">Category</label>
           <select
             value={categoryId ?? ""}
@@ -104,6 +137,19 @@ function EditSheet({ tx, onClose }: {
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium">Tax Deductible</label>
+          <button
+            onClick={() => setTaxDeductible((v) => !v)}
+            className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors ${taxDeductible ? "border-green-500/50 bg-green-500/10 text-green-400" : "border-border text-muted-foreground"}`}
+          >
+            <div className={`w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0 ${taxDeductible ? "border-green-500 bg-green-500" : "border-muted-foreground"}`}>
+              {taxDeductible && <X className="w-2.5 h-2.5 text-white" style={{ strokeWidth: 3 }} />}
+            </div>
+            {taxDeductible ? "Tax deductible — will appear in tax summary" : "Not tax deductible"}
+          </button>
         </div>
 
         <div className="space-y-2">

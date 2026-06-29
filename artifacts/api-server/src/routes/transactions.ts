@@ -332,10 +332,14 @@ router.patch("/transactions/:id", async (req, res): Promise<void> => {
   const parsed = UpdateTransactionBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
+  const body = req.body as Record<string, unknown>;
+
   const updates: Record<string, unknown> = {};
   if (parsed.data.type !== undefined) updates.type = parsed.data.type;
   if (parsed.data.categoryId !== undefined) updates.categoryId = parsed.data.categoryId;
   if (parsed.data.note !== undefined) updates.note = parsed.data.note;
+  if ("entityId" in body) updates.entityId = body.entityId ?? null;
+  if ("taxDeductible" in body) updates.taxDeductible = Boolean(body.taxDeductible);
 
   if (Object.keys(updates).length === 0) { res.status(400).json({ error: "No fields to update" }); return; }
 

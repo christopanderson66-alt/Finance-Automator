@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useLink } from "wouter";
+import { useState, useEffect } from "react";
 import {
   useGetDashboardSummary,
   useGetSpendingByCategory,
@@ -14,8 +13,10 @@ import {
 } from "recharts";
 import {
   TrendingUp, TrendingDown, Wallet, BarChart2, AlertTriangle,
-  ArrowUpDown, RefreshCcw, ArrowRight, Plus,
+  ArrowUpDown, RefreshCcw, ArrowRight, Plus, LineChart, Flame, Target,
 } from "lucide-react";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 type ViewType = "all" | "home" | "business";
 
@@ -85,6 +86,21 @@ function EmptyDashboard() {
   );
 }
 
+type NetWorthSummary = { totalAssets: number; totalLiabilities: number; netWorth: number };
+type RetirementProjection = { fireNumber: number; progressPct: number; fireAge: number | null; yearsToFire: number | null; balanceAtTarget: number };
+type VelocityItem = {
+  categoryId: number;
+  categoryName: string;
+  categoryColor: string;
+  budgetAmount: number;
+  spent: number;
+  remaining: number;
+  pctUsed: number;
+  projectedPct: number;
+  daysLeft: number;
+  status: "ok" | "warning" | "over";
+};
+
 export default function Dashboard() {
   const [view, setView] = useState<ViewType>("all");
   const month = new Date().toISOString().slice(0, 7);
@@ -96,6 +112,25 @@ export default function Dashboard() {
   const { data: budgetStatus } = useGetBudgetStatus({ month });
   const { data: monthly } = useGetMonthlyReport({ months: 6, type: view === "all" ? undefined : view });
   const { data: recurring } = useGetRecurringTransactions();
+
+  const [netWorth, setNetWorth] = useState<NetWorthSummary | null>(null);
+  const [retirement, setRetirement] = useState<RetirementProjection | null>(null);
+  const [velocity, setVelocity] = useState<VelocityItem[]>([]);
+
+  useEffect(() => {
+    fetch(`${BASE}/api/net-worth/summary`, { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => d && setNetWorth(d))
+      .catch(() => {});
+    fetch(`${BASE}/api/retirement/projection`, { credentials: "include" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => d && setRetirement(d))
+      .catch(() => {});
+    fetch(`${BASE}/api/budget-intelligence/velocity`, { credentials: "include" })
+      .then((r) => r.ok ? r.json() : [])
+      .then((d) => setVelocity(d))
+      .catch(() => {});
+  }, []);
 
   const tabs: { label: string; value: ViewType }[] = [
     { label: "All", value: "all" },
@@ -156,6 +191,47 @@ export default function Dashboard() {
             />
           </div>
 
+          {/* Net Worth + Retirement row */}
+          {(netWorth || retirement) && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {netWorth && (
+                <a href="/net-worth" className="bg-card border border-border rounded-xl p-5 hover:border-primary/40 transition-colors group">
+                  <div className="flex items-center gap-2 mb-3">
+                    <LineChart className="w-4 h-4 text-muted-foreground" />
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Net Worth</p>
+                    <ArrowRight className="w-3 h-3 text-muted-foreground ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                  <p className={`text-2xl font-bold ${netWorth.netWorth >= 0 ? "text-green-500" : "text-red-400"}`}>
+                    {formatCurrency(netWorth.netWorth)}
+                  </p>
+                  <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                    <span className="text-green-500">↑ {formatCurrency(netWorth.totalAssets)} assets</span>
+                    <span className="text-red-400">↓ {formatCurrency(netWorth.totalLiabilities)} liabilities</span>
+                  </div>
+                </a>
+              )}
+              {retirement && (
+                <a href="/retirement" className="bg-card border border-border rounded-xl p-5 hover:border-primary/40 transition-colors group">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Flame className="w-4 h-4 text-orange-400" />
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Retirement / FIRE</p>
+                    <ArrowRight className="w-3 h-3 text-muted-foreground ml-auto opacity-0 group-hover:opacity-100 transition-opacity" />
+                  </div>
+                  <div className="flex items-end gap-3">
+                    <p className="text-2xl font-bold">{retirement.progressPct.toFixed(1)}%</p>
+                    <p className="text-sm text-muted-foreground mb-0.5">toward FIRE number</p>
+                  </div>
+                  <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+                    <div className="h-full bg-orange-400 rounded-full transition-all" style={{ width: `${Math.min(100, retirement.progressPct)}%` }} />
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-2">
+                    {retirement.fireAge != null ? `FIRE at age ${retirement.fireAge} (${retirement.yearsToFire}y away)` : `Target: ${formatCurrency(retirement.fireNumber)}`}
+                  </p>
+                </a>
+              )}
+            </div>
+          )}
+
           {/* Budget Alerts */}
           {overBudgets.length > 0 && (
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex items-start gap-3">
@@ -166,6 +242,58 @@ export default function Dashboard() {
                   {overBudgets.map((b) => `${b.categoryName} (${b.percentUsed}% used)`).join(", ")}
                 </span>
               </div>
+            </div>
+          )}
+
+          {/* Spending Velocity Intelligence */}
+          {velocity.filter((v) => v.status !== "ok").length > 0 && (
+            <div className="bg-card border border-border rounded-xl p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <BarChart2 className="w-4 h-4 text-muted-foreground" />
+                <h2 className="text-sm font-semibold">Spending Velocity</h2>
+                <span className="text-xs text-muted-foreground ml-1">— at current pace, projected month-end</span>
+              </div>
+              <div className="space-y-2.5">
+                {velocity.filter((v) => v.status !== "ok").map((item) => (
+                  <div key={item.categoryId} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: item.categoryColor }} />
+                        <span className="font-medium">{item.categoryName}</span>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <span>{formatCurrency(item.spent)} of {formatCurrency(item.budgetAmount)}</span>
+                        <span className={`font-semibold tabular-nums ${item.status === "over" ? "text-red-400" : "text-amber-400"}`}>
+                          {item.pctUsed}% used
+                        </span>
+                      </div>
+                    </div>
+                    <div className="h-1.5 bg-muted rounded-full overflow-hidden relative">
+                      <div
+                        className={`h-full rounded-full transition-all ${item.status === "over" ? "bg-red-500" : "bg-amber-400"}`}
+                        style={{ width: `${Math.min(100, item.pctUsed)}%` }}
+                      />
+                      {/* Projected end marker */}
+                      {item.projectedPct > item.pctUsed && item.projectedPct < 150 && (
+                        <div
+                          className="absolute top-0 h-full w-0.5 bg-amber-300/60"
+                          style={{ left: `${Math.min(100, item.projectedPct)}%` }}
+                          title={`Projected: ${item.projectedPct}% by end of month`}
+                        />
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {item.status === "over"
+                        ? `Over budget by ${formatCurrency(item.spent - item.budgetAmount)} — ${item.daysLeft} days left this month`
+                        : `On track to reach ${item.projectedPct}% by month-end — ${item.daysLeft} days left, ${formatCurrency(item.remaining)} remaining`
+                      }
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <a href="/budgets" className="text-xs text-primary hover:underline flex items-center gap-1">
+                Manage budgets <ArrowRight className="w-3 h-3" />
+              </a>
             </div>
           )}
 

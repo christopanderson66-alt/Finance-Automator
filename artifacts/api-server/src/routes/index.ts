@@ -14,6 +14,14 @@ import subscriptionsRouter from "./subscriptions";
 import integrationsRouter from "./integrations";
 import entitiesRouter from "./entities";
 import loansRouter from "./loans";
+import taggingRulesRouter from "./tagging-rules";
+import netWorthRouter from "./net-worth";
+import retirementRouter from "./retirement";
+import savingsGoalsRouter from "./savings-goals";
+import mileageRouter from "./mileage";
+import plReportRouter from "./pl-report";
+import usersRouter from "./users";
+import budgetIntelligenceRouter from "./budget-intelligence";
 import { requireAuth } from "../middleware/auth";
 
 const router: IRouter = Router();
@@ -42,5 +50,13 @@ router.use(subscriptionsRouter);
 router.use(integrationsRouter);
 router.use(entitiesRouter);
 router.use(loansRouter);
+router.use(taggingRulesRouter);
+router.use(netWorthRouter);
+router.use(retirementRouter);
+router.use(savingsGoalsRouter);
+router.use(mileageRouter);
+router.use(plReportRouter);
+router.use(usersRouter);
+router.use(budgetIntelligenceRouter);
 
 export default router;
